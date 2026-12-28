@@ -267,7 +267,7 @@ function lastImprovement(d,allSets){
  const entries=variantTimeline(d);
  let since=0;
  for(let i=0;i<entries.length;i++){
-  const h=entries[i],prior=asPrior(entries[i+1]);
+  const h=entries[i],prior=asPrior(entries[i+1])??h.start08;
   if(h.changed){
    const gain=allSets?h.changed[0]:h.changed.find(x=>!x.set||x.set===1);
    if(gain){
@@ -296,6 +296,7 @@ function gainEvents(){
 }
 
 function storeFocusInput(d,key,value){
+ if(!simpleMode()&&!focus.drafts.has(d.id))rememberStart08(d,[trainingValues(d)]);
  const draft={...focusValues(d),[key]:value};
  focus.drafts.set(d.id,draft);
  if(simpleMode())return;
@@ -323,7 +324,22 @@ function working(d,n=setsOf(d)){
  return Array.from({length:n},(_,i)=>copyPair(i===0?v:existing[i]||existing[existing.length-1]||v));
 }
 const sameRows=(a,b)=>a.length===b.length&&a.every((r,i)=>usableRow(r)&&+r.weight===+b[i].weight&&+r.reps===+b[i].reps);
+// Keep the first complete set of values when there is no previous workout.
+// Never use intermediate keystrokes or create an extra training day.
+function rememberStart08(d,rows){
+ if(d.history.length||simpleChanges(d).length||d.start08)return;
+ if(rows.length&&rows.every(usableRow))d.start08={unit:unitOf(d),rows:normalized(rows)};
+}
+function attachStart08(d,h,existing){
+ const base=existing?.start08??existing??d.start08;
+ if(base&&!priorFor(d,h)&&unitOf(base)===unitOf(h)&&pastRows(base).every(usableRow)){
+  const rows=pastRows(base);
+  if(rows.length)h.start08={unit:unitOf(base),...rows[0],rows};
+ }
+ delete d.start08;
+}
 function progress(current,prior){
+ prior??=current.start08;
  const prev=unitOf(current)===unitOf(prior)?pastRows(prior):[];
  return (historical(current)?pastRows(current):[copyPair(current)]).map((r,i)=>{
   const p=prev[i];if(!p)return '';
@@ -341,9 +357,10 @@ function measure(d){
  }
  const h=[...d.history].sort((a,b)=>b.date.localeCompare(a.date));
  let since=null;
- for(let i=0;i+1<h.length;i++){
-  if(unitOf(h[i])!==unitOf(h[i+1]))break;
-  if(progress(h[i],h[i+1]).some(Boolean)){since=i;break}
+ for(let i=0;i<h.length;i++){
+  const prior=h[i+1]??h[i].start08;
+  if(!prior||unitOf(h[i])!==unitOf(prior))break;
+  if(progress(h[i],prior).some(Boolean)){since=i;break}
  }
  return {since,delta:h.length?progress(h[0],h[1]):[],latest:pastRows(h[0])}
 }
@@ -405,6 +422,7 @@ function rowFields(d,mode,h,deck=false){
 function handleRowInput(input){
  const {rowmode,rowid,rowindex,rowkey}=input.dataset,d=device(+rowid);
  if(rowmode!=='focus'){if(rowEdit)rowEdit.rows[+rowindex][rowkey]=input.value;return}
+ if(!simpleMode()&&!focusBuffers.has(d.id))rememberStart08(d,working(d));
  const rows=focusBuffers.get(d.id)||working(d);rows[+rowindex][rowkey]=input.value;focusBuffers.set(d.id,rows);
  if(simpleMode())return;
  const n=Number(input.value);
@@ -432,10 +450,12 @@ function storeRows(d,record,fromFocus){
   render();return
  }
  if(record)freezeSmart();
+ if(!fromFocus)rememberStart08(d,working(d));
  d.trainingValues=copyPair(next[0]);d.satzwerte=next;
  if(record){
   const day=today(),existing=d.history.find(x=>x.date===day);
   const h={date:day,recordedAt:existing?existing.recordedAt:Date.now(),recorded:existing?.recorded,unit:unitOf(d),sets:next.length,...next[0],rows:next.map(copyPair),planned:existing?!!existing.planned:!!d.plannedNext};
+  attachStart08(d,h,existing);
   if(progress(h,priorFor(d,h)).some(Boolean))d.plannedNext=false;
   d.history=[...d.history.filter(x=>x.date!==day),h];
  }
@@ -462,11 +482,11 @@ function fitSetNumbers(){
  })
 }
 
-const THEME_KEY='gc-test-v2-gymcards-theme';
+const THEME_KEY='gymcards-theme';
 let theme='dark';try{if(localStorage.getItem(THEME_KEY)==='pink')theme='pink'}catch{}
 function applyTheme(){document.documentElement.dataset.theme=theme;document.querySelector('meta[name="theme-color"]').content=theme==='pink'?'#E2E4E8':'#111318'}
 applyTheme();
-const KEY='gc-test-v2-gymcards-v1-data';
+const KEY='gymcards-v1-data';
 const initial=()=>({version:1,muscles:['Brust','Rücken','Schultern','Bizeps','Trizeps','Beine','Bauch'],plans:['Push-Tag','Pull-Tag','Oberkörper','Unterkörper','Plan A','Plan B'],studios:['FitInn','Clever Fit'],cards:[{id:1,name:'Brustpresse',muscles:['Brust'],plans:['Push-Tag','Oberkörper','Plan A'],photo:null},{id:2,name:'Bizeps Curls',muscles:['Bizeps'],plans:['Pull-Tag','Plan B'],photo:null},{id:3,name:'Latzug',muscles:['Rücken'],plans:['Pull-Tag','Oberkörper','Plan B'],photo:null},{id:4,name:'Schulterdrücken',muscles:['Schultern'],plans:['Push-Tag','Oberkörper','Plan A'],photo:null},{id:5,name:'Beinpresse',muscles:['Beine'],plans:['Plan A'],photo:null},{id:6,name:'Trizepsdrücken',muscles:['Trizeps'],plans:['Push-Tag'],photo:null},{id:7,name:'Seitheben',muscles:['Schultern'],plans:['Push-Tag'],photo:null},{id:8,name:'Rudern',muscles:['Rücken'],plans:['Pull-Tag'],photo:null}],devices:[{id:1,card:1,name:'Technogym Brustpresse',studio:'FitInn',photo:null,notes:'',history:[]},{id:2,card:1,name:'Hammer Strength Brustpresse',studio:'FitInn',photo:null,notes:'',history:[]},{id:3,card:1,name:'Brustpresse',studio:'Clever Fit',photo:null,notes:'',history:[]},{id:4,card:2,name:'Kurzhanteln',studio:'Studioübergreifend',photo:null,notes:'',history:[]},{id:5,card:3,name:'Latzug',studio:'FitInn',photo:null,notes:'',history:[]},{id:6,card:4,name:'Schulterpresse',studio:'Clever Fit',photo:null,notes:'',history:[]},{id:7,card:5,name:'Beinpresse',studio:'FitInn',photo:null,notes:'',history:[]}],orders:{'Push-Tag':[1,4,6,7],'Pull-Tag':[2,3,8],'Oberkörper':[1,3,4],'Unterkörper':[],'Plan A':[1,4,5],'Plan B':[2,3]}});
 const presetCards03=initial().cards;
 const presetNames03=['Chest Press','Biceps Curls','Lat Pulldown','Shoulder Press','Leg Press','Triceps Pushdown','Lateral Raise','Row'];
@@ -909,7 +929,7 @@ const studioMatch=(d,selection)=>!selection.length||selection.includes(d.studio)
 const listGymFilter=()=>hasStudioFilter()?listGyms:[];
 const visibleVariant=d=>!d.archived&&!card(d.card)?.archived&&(!inSmart()||available(d))&&studioMatch(d,listGymFilter());
 const listFilterCount=()=>state.filters.length+listGymFilter().length+Number(!!(db.muscleRoles&&state.primaryOnly));
-const filterKeyV2='gc-test-v2-gymcards-v2-session-filter';
+const filterKeyV2='gymcards-v2-session-filter';
 let cachedFilterV2='';
 function restoreFilterV2(){
  try{
@@ -937,7 +957,7 @@ function gymTags(){
  if(!hasStudioFilter())return '';
  return `<div class="space"></div><div class="small muted">${uiText('Studios','Gyms')}</div><div class="tags">${smartStudios().map(n=>`<button class="tag choose ${listGyms.includes(n)?'on':''}" data-action="focusTag" data-key="studios" data-name="${attr(n)}" aria-pressed="${listGyms.includes(n)}">${esc(studioLabel(n))}</button>`).join('')}</div>`
 }
-const focus={active:false,expanded:new Set(),get search(){return state.searchText},set search(value){state.searchText=value},searchOpen:false,hideDone:localStorage.getItem('gc-test-v2-gymcards-focus-hide-done')!=='false',open:false,get tags(){return state.filters},set tags(value){state.filters=value},get studios(){return listGymFilter()},set studios(values){listGyms=hasStudioFilter()?values:[]},drafts:new Map(),y:0,returnState:null};
+const focus={active:false,expanded:new Set(),get search(){return state.searchText},set search(value){state.searchText=value},searchOpen:false,hideDone:localStorage.getItem('gymcards-focus-hide-done')!=='false',open:false,get tags(){return state.filters},set tags(value){state.filters=value},get studios(){return listGymFilter()},set studios(values){listGyms=hasStudioFilter()?values:[]},drafts:new Map(),y:0,returnState:null};
 const focusAvailable=()=>focus.active?state.screen==='focus':state.screen==='home'&&(state.tab==='all'||listScoped())&&!state.allSortDraft&&!state.menuOpen&&!state.confirm;
 const focusScopeCards=()=>inSmart()?smartCards():liveCards().filter(c=>!listScoped()||c[key()].includes(state.category));
 const focusScopeName=()=>listScoped()?categoryLabel(state.category,key()):uiText('Alle Übungen','All exercises');
@@ -1648,7 +1668,7 @@ const historyUI=()=>{const d=device(state.deviceId);if(!d)return '';return `${ui
 const notesUI=()=>{const d=device(state.deviceId);return `${uiText("<p class=\"small muted\">","<p class=\"small muted\">")}${esc(d.name)} · ${esc(studioLabel(d.studio))}${uiText("</p><div class=\"panel\"><textarea id=\"notes\" class=\"field\" rows=\"8\" placeholder=\"Notizen ...\">","</p><div class=\"panel\"><textarea id=\"notes\" class=\"field\" rows=\"8\" placeholder=\"Notes ...\">")}${esc(state.notes)}</textarea><div class="space"></div>${button(uiText("Notizen speichern","Save notes"),'saveNotes','full')}</div>`};
 const validLog=()=>state.logWeight.trim()!==''&&state.logReps.trim()!==''&&Number.isFinite(Number(state.logWeight))&&Number(state.logWeight)>=0&&Number.isInteger(Number(state.logReps))&&Number(state.logReps)>0;
 // Device-local reminder state stays out of backup files. Dates use the local calendar.
-const reminderKey='gc-test-v2-gymcards-backup-reminder-v1';
+const reminderKey='gymcards-backup-reminder-v1';
 let reminderDialog=null,reminderState={};
 function reminder(){
  try{const saved=JSON.parse(localStorage.getItem(reminderKey));if(saved&&typeof saved==='object')reminderState=saved}catch{}
@@ -1673,7 +1693,7 @@ function exportBackup(){
   const blob=new Blob([JSON.stringify({app:'GymCards',exportedAt:new Date().toISOString(),data:db},null,2)],{type:'application/json'});
   url=URL.createObjectURL(blob);
   const link=document.createElement('a');
-  link.href=url;link.download='GymCards-V2-Test-Backup-'+today()+'.json';
+  link.href=url;link.download='GymCards-Backup-'+today()+'.json';
   document.body.append(link);
   try{link.click()}finally{link.remove()}
  }catch{
@@ -1776,7 +1796,7 @@ let settingsReturn='home';
 
 // Quick selection is independent of training storage and never records a workout.
 let valuePicker=null, weightStep=0.25;
-try{const n=Number(localStorage.getItem('gc-test-v2-gymcards-weight-step'));if([0.25,0.5,1].includes(n))weightStep=n}catch{}
+try{const n=Number(localStorage.getItem('gymcards-weight-step'));if([0.25,0.5,1].includes(n))weightStep=n}catch{}
 function closeValuePicker(){if(!valuePicker)return;valuePicker.button.setAttribute('aria-expanded','false');valuePicker.menu.remove();valuePicker=null}
 function fitTrainingInput(input){if(!input||!input.isConnected)return;input.style.fontSize='';const cs=getComputedStyle(input),base=parseFloat(cs.fontSize)||16,available=input.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2;if(available<=0||!input.value)return;const ctx=document.createElement('canvas').getContext('2d');if(!ctx)return;ctx.font=`${cs.fontStyle} ${cs.fontWeight} ${base}px ${cs.fontFamily}`;const width=ctx.measureText(input.value.replace('.',language==='en'?'.':',')).width;if(width>available)input.style.fontSize=Math.max(9,Math.floor(base*available/width*10)/10)+'px'}
 function installValuePickers(root){
@@ -1951,7 +1971,7 @@ const side=document.createElement('button'),fanV2=document.createElement('div');
 side.id='v2back';side.setAttribute('aria-label','Zurück, vertikal verschiebbar');side.innerHTML=backGlyph();fanV2.id='v2fan';document.body.append(side,fanV2);
 const cardMark="<g stroke=\"currentColor\" stroke-width=\"1.55\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.2 6.4 2.35 7.8Q.9 8.5 1.65 10l5.1 10.1q.74 1.42 2.15.74l1.8-.9M9.6 16.4H8.2q-1.6 0-1.6-1.6V3.9q0-1.6 1.6-1.6h7.1q1.6 0 1.6 1.6v1.3\"/><rect x=\"12.2\" y=\"7.5\" width=\"10.1\" height=\"13.8\" rx=\"1.65\" transform=\"rotate(29 17.25 14.4) translate(-1.3 .4)\"/></g>";
 const brandMark="<svg viewBox=\"208 207 608 490\" aria-hidden=\"true\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"23\" stroke-linecap=\"butt\" stroke-linejoin=\"round\">    <path d=\"M372 304 269 338 Q232 350 245 384 L325 603 Q337 634 372 619\"/>    <path d=\"M651 304 754 338 Q791 350 778 384 L698 603 Q686 634 651 619\"/>  </g>  <rect x=\"379\" y=\"246\" width=\"265\" height=\"412\" rx=\"44\" fill=\"currentColor\"/>  <g fill=\"var(--bell,var(--bg))\">    <path fill-rule=\"evenodd\" d=\"M453 449 C433 427 424 407 431 384 C440 356 465 343 493 343 H531 C560 343 586 359 592 383 C599 407 589 431 569 448 L548 424 C561 409 565 395 557 384 C552 377 541 374 530 374 H494 C481 374 470 377 466 385 C459 397 465 411 475 423 Z\"/>    <path d=\"M511.5 415 C458 415 416 453 416 499 C416 542 448 574 486 574 H537 C575 574 607 542 607 499 C607 453 565 415 511.5 415Z\"/>  </g></svg>";
-let rightV2=localStorage.getItem('gc-test-v2-v2edge')==='true';
+let rightV2=localStorage.getItem('gymcards-v2-edge')==='true';
 const modeV2=()=>focus.active?(deck48.cards?1:-1):0;
 const iconV2=n=>!n?brandMark:'<svg class="trainingV2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">'+(n===1?cardMark:'<path d="M2 8 12 3 22 8 12 13Z M2 12l10 5 10-5 M2 16l10 5 10-5"/>')+'</svg>';
 let menuOriginV2=null;
@@ -2107,7 +2127,7 @@ function goV2(){
 }
 let draggingV2;
 function placeV2(y){side.style.top=Math.max(8,Math.min(innerHeight-62,y))+'px'}
-function restoreV2(){const f=localStorage.getItem('gc-test-v2-v2height');if(f)placeV2(Number(f)*innerHeight)}
+function restoreV2(){const f=localStorage.getItem('gymcards-v2-height');if(f)placeV2(Number(f)*innerHeight)}
 restoreV2();window.addEventListener('resize',restoreV2);
 side.oncontextmenu=e=>e.preventDefault();
 side.onpointerdown=e=>{
@@ -2128,7 +2148,7 @@ function releaseV2(e){
 side.onpointerup=e=>{
  const g=releaseV2(e);if(!g)return;
  const dy=e.clientY-g.start;
- if(g.moved||Math.abs(dy)>=5){placeV2(g.top+dy);localStorage.setItem('gc-test-v2-v2height',String(side.offsetTop/innerHeight))}
+ if(g.moved||Math.abs(dy)>=5){placeV2(g.top+dy);localStorage.setItem('gymcards-v2-height',String(side.offsetTop/innerHeight))}
  else if(e.timeStamp-g.time<550)goV2()
 };
 side.onlostpointercapture=side.onpointercancel=e=>{const g=releaseV2(e);if(g)placeV2(g.top)};
@@ -2327,7 +2347,7 @@ case 'focusGroupToggle':if(focus.expanded.has(id))focus.expanded.delete(id);else
 case 'showPlanName':showSettingInfo('focusPlanName');break;
 case 'focusFilter':focus.open=!focus.open;focus.searchOpen=false;render();break;
 case 'focusSearchToggle':focus.searchOpen=!focus.searchOpen;focus.open=false;render();if(focus.searchOpen)$('focusSearch')?.focus({preventScroll:true});break;
-case 'focusDoneToggle':focus.hideDone=!focus.hideDone;localStorage.setItem('gc-test-v2-gymcards-focus-hide-done',String(focus.hideDone));render();break;
+case 'focusDoneToggle':focus.hideDone=!focus.hideDone;localStorage.setItem('gymcards-focus-hide-done',String(focus.hideDone));render();break;
 case 'focusTag':deck48.peek=null;if(el.dataset.key==='studios')toggleGym(name);else focus[el.dataset.key]=toggle(focus[el.dataset.key],name);render();break;
 case 'focusApplyFilters':focus.open=false;render();break;
 case 'focusReset':clearSharedV2();render();break;
@@ -2358,7 +2378,7 @@ case 'menu':{
  menuOriginV2=state.menuOpen?{screen:state.screen,tab:state.tab,category:state.category,y:window.scrollY}:null;
  render();break
 }
-case 'edgeV2':rightV2=!rightV2;localStorage.setItem('gc-test-v2-v2edge',String(rightV2));render();break;
+case 'edgeV2':rightV2=!rightV2;localStorage.setItem('gymcards-v2-edge',String(rightV2));render();break;
 case 'backupSwitch':{
  const enabled=reminder().enabled===false;
  if(!updateReminder({enabled,pending:null}))state.notice=uiText('Einstellung konnte nicht gespeichert werden.','Unable to save this setting.');
@@ -2442,10 +2462,28 @@ case 'moveDevice':{const a=db.devices,i=a.findIndex(d=>d.id===id);if(i<0)break;c
 case 'toggleNextPlanned':{const d=device(id);d.plannedNext=!d.plannedNext;save();render();break}
 case 'recordLog':{if(multi(device(id))){storeRows(device(id),true,false);break}const d=device(id),v=trainingValues(d);if(focusRecorded(d.history.find(h=>h.date===today()),v,d))break;if(v.weight===''||v.reps===''||!Number.isInteger(Number(v.reps))||Number(v.reps)<1){if(state.openLog!==id)action('openLog',el);break}state.openLog=id;state.logWeight=v.weight;state.logReps=v.reps;action('saveLog',el);break}
 case 'openLog':{if(multi(device(id))){state.openLog=state.openLog===id?null:id;rowEdit=state.openLog===id?{id,rows:working(device(id))}:null;render();break}if(state.openLog===id){state.openLog=null;render();break}const d=device(id),v=trainingValues(d);state.openLog=id;state.logWeight=v.weight;state.logReps=v.reps;render();pendingField('logWeight');break}
-case 'saveTrainingValues':{if(multi(device(state.openLog))){storeRows(device(state.openLog),false,false);break}const d=device(state.openLog);if(!d)break;if(!validLog()){state.notice='Bitte gültige Werte für Gewicht und Wiederholungen eingeben.';state.noticeDeviceId=d.id;render();break}if(simpleMode()){if(storeSimple(d,[{weight:Number(state.logWeight),reps:Number(state.logReps)}],false)){state.openLog=null;state.notice='';state.noticeDeviceId=null}render();break}const old=d.trainingValues;d.trainingValues={weight:Number(state.logWeight),reps:Number(state.logReps)};if(!save()){if(old)d.trainingValues=old;else delete d.trainingValues;state.noticeDeviceId=d.id;render();break}focus.drafts.delete(d.id);state.openLog=null;state.notice='';state.noticeDeviceId=null;render();break}
+case 'saveTrainingValues':{if(multi(device(state.openLog))){storeRows(device(state.openLog),false,false);break}const d=device(state.openLog);if(!d)break;if(!validLog()){state.notice='Bitte gültige Werte für Gewicht und Wiederholungen eingeben.';state.noticeDeviceId=d.id;render();break}if(simpleMode()){if(storeSimple(d,[{weight:Number(state.logWeight),reps:Number(state.logReps)}],false)){state.openLog=null;state.notice='';state.noticeDeviceId=null}render();break}const old=d.trainingValues;rememberStart08(d,[trainingValues(d)]);d.trainingValues={weight:Number(state.logWeight),reps:Number(state.logReps)};if(!save()){if(old)d.trainingValues=old;else delete d.trainingValues;state.noticeDeviceId=d.id;render();break}focus.drafts.delete(d.id);state.openLog=null;state.notice='';state.noticeDeviceId=null;render();break}
 case 'closeLog':state.openLog=null;render();break;
 case 'togglePlanned':state.logPlanned=!state.logPlanned;render();break;
-case 'saveLog':{const d=device(state.openLog);if(!d)break;if(!validLog()){state.notice='Bitte gültige Werte für Gewicht und Wiederholungen eingeben.';state.noticeDeviceId=d.id;render();break}const savedHistory=d.history.map(x=>({...x})),savedValues=d.trainingValues,savedPlan=d.plannedNext;const h=d.history.find(x=>x.date===today());const previous=priorFor(d,h||{date:today(),recordedAt:Date.now()+1});const increased=!!previous&&unitOf(previous)===unitOf(d)&&isImprovement(previous,{weight:state.logWeight,reps:state.logReps});freezeSmart();const values={unit:unitOf(d),weight:Number(state.logWeight),reps:Number(state.logReps),sets:setsOf(d),planned:h?!!h.planned:!!d.plannedNext};const newIncrease=increased&&(!h||unitOf(h)!==unitOf(d)||Number(h.weight)!==values.weight||Number(h.reps)!==values.reps);d.trainingValues={weight:values.weight,reps:values.reps};if(h){delete h.rows;Object.assign(h,values);}else d.history.push({date:today(),recordedAt:Date.now(),...values});if(newIncrease&&d.plannedNext)d.plannedNext=false;state.openLog=null;state.notice=increased?uiText('Steigerung gespeichert.','Increase saved.'):'Training für heute aufgezeichnet.';state.noticeDeviceId=d.id;if(save())afterRecorded48(d);else{d.history=savedHistory;d.trainingValues=savedValues;d.plannedNext=savedPlan}render();break}
+case 'saveLog':{
+ const d=device(state.openLog);
+ if(!d||simpleMode())break;
+ if(!validLog()){state.notice='Bitte gültige Werte für Gewicht und Wiederholungen eingeben.';state.noticeDeviceId=d.id;render();break}
+ const old={history:d.history,trainingValues:d.trainingValues,plannedNext:d.plannedNext,start08:d.start08};
+ const day=today(),existing=d.history.find(x=>x.date===day);
+ freezeSmart();
+ const h={...(existing||{date:day,recordedAt:Date.now()}),unit:unitOf(d),weight:Number(state.logWeight),reps:Number(state.logReps),sets:setsOf(d),planned:existing?!!existing.planned:!!d.plannedNext};
+ delete h.rows;
+ delete h.start08;
+ attachStart08(d,h,existing);
+ const increased=!!progress(h,priorFor(d,h))[0];
+ d.trainingValues=copyPair(h);
+ d.history=existing?d.history.map(x=>x===existing?h:x):[...d.history,h];
+ if(increased&&(!existing||unitOf(existing)!==h.unit||Number(existing.weight)!==h.weight||Number(existing.reps)!==h.reps))d.plannedNext=false;
+ state.openLog=null;state.notice=increased?uiText('Steigerung gespeichert.','Increase saved.'):'Training für heute aufgezeichnet.';state.noticeDeviceId=d.id;
+ if(save())afterRecorded48(d);else Object.assign(d,old);
+ render();break
+}
 case 'editChange':toggleChange(id);break;
 case 'saveChange':applyChange();break;
 case 'deleteChange':{
@@ -2817,7 +2855,7 @@ function reset58(){
  for(const d of copy.devices){
  const original=device(d.id);
  if(!d.satzwerte&&last(original)?.rows)d.satzwerte=working(original);
- d.trainingValues=copyPair(trainingValues(original));d.history=[];d.valueChanges=[];delete d.dayBase58;
+ d.trainingValues=copyPair(trainingValues(original));d.history=[];d.valueChanges=[];delete d.start08;delete d.dayBase58;
  }
  copy.pastVariants=[];if(copy.smart)delete copy.smart.session;
  }).then(()=>finishReminder());
