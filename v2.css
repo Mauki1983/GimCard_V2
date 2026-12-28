@@ -126,3 +126,54 @@ html[data-theme=pink] .variantsHeading .glassAdd03{background:linear-gradient(15
 .glassAdd03 .glyph{width:22px;height:22px}
 .simpleMode .multiRead>.status{display:none}
 @media(max-width:350px){.cardDetailNav .variantsHeading{gap:5px}.cardDetailNav .variantsHeading h2{font-size:16px}.cardDetailNav .cardVariantCount{padding:4px 6px}}
+
+html[data-training]{--fan-active:#ffab62;--fan-base:#92d9db;--fan-text:#291607;--fan-base-text:#111318}
+html[data-training] :is(#v2logo,#v2fan [data-pick]){
+ --pick:var(--fan-active);--bell:var(--card)
+}
+html[data-training] :is(#v2logo,#v2fan [data-pick])[data-pick="0"]{--pick:var(--fan-base)}
+html[data-training] #app #v2logo,
+html[data-training] #v2fan .hub,
+html[data-training] #v2fan button b{
+ color:var(--pick);background:var(--card);border-color:var(--pick);--bell:var(--card);--lime:var(--pick)
+}
+html[data-training] #v2fan .hub{box-shadow:0 0 0 2px var(--pick)}
+html[data-training] #v2fan button:is(.hot,:hover) b{
+ color:var(--pick);background:var(--card);--bell:var(--card);
+ box-shadow:0 0 0 3px var(--pick),0 0 22px color-mix(in srgb,var(--pick) 60%,transparent)
+}
+html[data-training] #app #v2logo:enabled svg{animation:none}
+
+html[data-training][data-theme=pink]{
+ --fan-base:#94cef5;--fan-active:#e6639a;--fan-text:#301126;--fan-base-text:#102d43
+}
+html[data-training=no][data-theme=pink]{
+ --lime:#94cef5;--bar-tint:148,206,245;--accent-ink:#175782;
+ --toneb5336b:#175782;--tonee6639a:#94cef5;--toneb5336b66:#17578266;
+ --tonefbe4ee:#deeffb;--toned6a9c0:#94bedc;--toned99ba4:#94bedc
+}
+html[data-training=no][data-theme=pink] #app :is(.dock .tab:not(.active),.dock .tab:not(.active) span,.btn:not(.secondary,.danger),.createV2 button.selected,#v2back,.v2add:not(.v2stats)){
+ color:#102d43
+}
+html[data-training=yes]{
+ --lime:var(--fan-active);--accent-ink:#ffab62;--training-heading:#ffab62;--edge:#ffab6266
+}
+html[data-training=yes][data-theme=pink]{
+ --accent-ink:#982354;--training-heading:#982354;--edge:#b5336b66
+}
+html[data-training] #app .tag.muscle:not(.roleSecondary){background:var(--lime);color:var(--fan-active-ink,var(--fan-base-text))}
+html[data-training=yes]{--fan-active-ink:var(--fan-text)}
+html[data-training] #app .tag.roleSecondary{color:var(--accent-ink);background:transparent;box-shadow:inset 0 0 0 1px currentColor}
+html[data-training=yes] #app :is(.exercise48,.choice48.chosen){border-color:var(--accent-ink)}
+html[data-training=yes] #app .choice48.chosen{background:color-mix(in srgb,#92d9db 8%,var(--card))}
+html[data-training=yes][data-theme=pink] #app .choice48.chosen{background:color-mix(in srgb,#e6639a 8%,var(--card))}
+html[data-training=yes] #app :is(.iconBtn,.settingInfo,.focusUtilities button,.controls48 button:not(#record48),.set48 button,.variantTitle48,.focusDone,.focusGain:not(.todayGain),.status:not(.doneStatus)){color:var(--accent-ink)}
+html[data-training] #app .controls48>button{
+ border:1px solid var(--accent-ink)!important;box-sizing:border-box
+}
+html[data-training] #app .controls48>button:disabled{opacity:1}
+html[data-training] #app .controls48>button:disabled>*{opacity:.42}
+html[data-training][data-theme=pink] #app :is(.settingSwitch .selected,.filteredCount,.variantValueEdit .glyph,.photoChooseBtn .glyph,.back.roundBack,.focusList .focusRows .iconBtn){color:var(--accent-ink)}
+html[data-training=no][data-theme=pink] #app .statsMetrics button.active{color:#102d43}
+
+html[data-training=no][data-theme=pink] #v2back{color:#102d43}
