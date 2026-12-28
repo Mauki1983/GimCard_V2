@@ -1997,8 +1997,7 @@ document.addEventListener('input',e=>{if(e.target.id==='queryV2'){const f=$('exe
 document.addEventListener('click',e=>{if(e.target.closest('[data-find]'))toggleSearchV2();if(e.target.closest('[data-exit]'))switchTraining(0)});
 function openFanV2(){
  const l=$('v2logo');if(!l||l.disabled)return;
- const y=l.getBoundingClientRect().top+22;
- fanV2.style.setProperty('--y',y+'px');
+
  const current=modeV2();
  fanV2.innerHTML='<i class="arm" style="--angle:44deg"></i><i class="arm" style="--angle:-44deg"></i><span class="hub" data-pick="'+current+'">'+iconV2(current)+'</span>'+[-1,1].map(dir=>{
  const n=dir===current?0:dir;
@@ -2021,7 +2020,8 @@ function stopFanEvent(e){
 }
 function fanTargetV2(e){
  // Use the final target positions even during the opening animation.
- const x=e.clientX-innerWidth/2,y=e.clientY-parseFloat(fanV2.style.getPropertyValue('--y'))-51;
+ const hub=fanV2.querySelector('.hub').getBoundingClientRect();
+ const x=e.clientX-(hub.left+hub.width/2),y=e.clientY-(hub.top+hub.height/2)-51;
  let hit=null;
  for(const b of fanV2.querySelectorAll('button')){
   const dx=x-parseFloat(b.style.getPropertyValue('--dx'));
@@ -2083,6 +2083,9 @@ window.addEventListener('click',e=>{
  }
 },true);
 window.addEventListener('touchmove',e=>{
+ if(gestureV2||fanV2.classList.contains('open'))stopFanEvent(e)
+},{capture:true,passive:false});
+window.addEventListener('wheel',e=>{
  if(gestureV2||fanV2.classList.contains('open'))stopFanEvent(e)
 },{capture:true,passive:false});
 window.addEventListener('contextmenu',e=>{

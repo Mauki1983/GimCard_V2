@@ -1,6 +1,6 @@
 const PREFIX='gc-v2-offline:'+self.registration.scope+':';
-const CACHE=PREFIX+'05';
-const ASSETS=["./", "./anleitung.js?v=v2-05", "./app.js?v=v2-05", "./apple-touch-icon-gymcards.png", "./apple-touch-icon-v17.png", "./apple-touch-icon-v18.png", "./gymcards-home-192.png", "./gymcards-home-512.png", "./i18n.js?v=v2-05", "./icon-192.png", "./icon-512.png", "./icon-pink.png", "./index.html", "./manifest.webmanifest", "./muscle-icon.png", "./storage.js?v=v2-05", "./v2.css?v=v2-05", "./muscle-icon.png?v=1.8", "./icon-192.png?v=1.9", "./icon-512.png?v=1.9"];
+const CACHE=PREFIX+'07';
+const ASSETS=["./", "./anleitung.js?v=v2-07", "./app.js?v=v2-07", "./apple-touch-icon-gymcards.png", "./apple-touch-icon-v17.png", "./apple-touch-icon-v18.png", "./gymcards-home-192.png", "./gymcards-home-512.png", "./i18n.js?v=v2-07", "./icon-192.png", "./icon-512.png", "./icon-pink.png", "./index.html", "./manifest.webmanifest", "./muscle-icon.png", "./storage.js?v=v2-07", "./v2.css?v=v2-07", "./muscle-icon.png?v=1.8", "./icon-192.png?v=1.9", "./icon-512.png?v=1.9"];
 self.addEventListener('install',e=>{e.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})));await self.skipWaiting();})());});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})());});
 self.addEventListener('fetch',e=>{
