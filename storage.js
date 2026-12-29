@@ -28,7 +28,19 @@ async function start58(){
    localStorage.removeItem(vault58);
   }
  }
+ if(loaded58==null){
+  const res=await fetch('./standardwerte.json?v=3.0.68');
+  if(!res.ok)throw Error('Standardwerte');
+  const seed=await res.json();
+  if(seed.version!==1||seed.cards?.length!==4||seed.devices?.length!==13)throw Error('Standardwerte');
+  await new Promise((ok,no)=>{
+   const tx=connection58.transaction('app','readwrite'),store=tx.objectStore('app'),req=store.get('state');
+   req.onsuccess=()=>{if(req.result==null)store.put(seed,'state')};
+   tx.oncomplete=ok;tx.onabort=()=>no(tx.error||Error('Standardwerte'));
+  });
+  loaded58=await transaction58(false);
+ }
  if(typeof BroadcastChannel!=='undefined')channel58=new BroadcastChannel(vault58);
- const app=document.createElement('script');app.src='app.js?v=3.0.66';app.onerror=()=>{document.getElementById('app').textContent='GymCards konnte die App-Datei nicht laden. Bitte Internetverbindung und Update prüfen. Website-Daten nicht löschen.'};document.body.append(app);
+ const app=document.createElement('script');app.src='app.js?v=3.0.68';app.onerror=()=>{document.getElementById('app').textContent='GymCards konnte die App-Datei nicht laden. Bitte Internetverbindung und Update prüfen. Website-Daten nicht löschen.'};document.body.append(app);
 }
 start58().catch(e=>{document.getElementById('app').textContent='Lokale Datenbank nicht verfügbar. Bitte im normalen Browser öffnen und Website-Speicher erlauben.';storageError58(e)});
