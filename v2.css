@@ -196,7 +196,7 @@ html[data-training=yes][data-theme=pink] .deckSurface .page48>.frame58{
 .exercise48 .trainingName68{padding:0;border:none;text-align:left;background:none;color:inherit;font:inherit;overflow-wrap:anywhere}
 .trainingArrow68{display:inline-block;width:.49em;height:.49em;vertical-align:.08em;margin:0 .24em 0 .42em;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);color:var(--accent-ink);opacity:.85}
 .focusExerciseTitle .focusVariantCount,.focusExerciseTitle>svg{pointer-events:none}
-html #app :is(header.focusHeader .v2add:has(.caption68),.glassAdd03[data-label]){
+html #app :is(header.focusHeader .v2add:is(:has(.caption68),.plusOnly69),.glassAdd03[data-label]){
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;line-height:1;font-size:11px;font-weight:400;letter-spacing:normal
 }
 html #app .v2plus,html #app [data-label].glassAdd03::before{
@@ -214,12 +214,67 @@ html[data-theme=dark] #app .exercise48{background:linear-gradient(110deg,color-m
 .smartWords68>span{color:var(--accent-ink)}
 .smartOpen strong:has(.smartLogo68){color:inherit}
 .smartHead h2:has(.smartLogo68){font-size:23px}
-.edgeRow68{white-space:nowrap;gap:4px}
-.edgeRow68>span{display:flex;align-items:center}
-.edgeOptions68{display:flex;flex:0 1 173px;background:var(--bg);border-radius:24px;padding:3px}
-.edgeOptions68 button{font-family:inherit;font-size:13px;font-weight:600;flex:1;background:none;color:var(--muted);border:0;padding:0 5px;border-radius:22px;min-height:34px}
-.edgeOptions68 button[aria-pressed=true]{background:var(--lime);color:#102d43}
-@media(max-width:389px){.edgeRow68{font-size:14px}.edgeOptions68{flex-basis:156px}.edgeOptions68 button{font-size:12px;padding:0 3px}}
-@media(max-width:350px){.edgeRow68{font-size:13px;margin-inline:-5px}.edgeOptions68{flex-basis:142px}.edgeRow68 .settingInfo{width:20px;margin-left:1px}}
-
+.edgeRow68 .settingLabel{display:flex;align-items:center;white-space:nowrap}
+.settingsPanel .edgeOptions68.settingSwitch{grid-template-columns:44px 43px 36px;gap:0;flex:none;height:30px;padding:0;align-items:center}
+.edgeOptions68 button{position:relative;font:inherit;background:transparent;border:0;color:inherit;padding:0;height:42px;margin-block:-6px;cursor:pointer;touch-action:manipulation}
+.edgeOptions68 button[aria-pressed=true]{color:var(--accent-ink);font-weight:600}
+.edgeOptions68 button[aria-pressed=true]::after{content:"";position:absolute;bottom:8px;left:25%;right:25%;height:2px;background:var(--lime);border-radius:4px}
+@media(max-width:350px){.edgeRow68{gap:4px;margin-inline:-3px}.settingsPanel .edgeOptions68.settingSwitch{grid-template-columns:36px 41px 29px}.edgeRow68 .settingInfo{width:20px;margin-left:1px}}
 .settingHelp p#settingHelpText{white-space:pre-line}
+.v2mode .modeLine69{display:flex;align-items:center;gap:3px;margin-top:1px}
+.modeLine69 .settingInfo{margin:0;height:21px;width:23px}
+.modeLine69 .settingInfo svg{width:18px;height:18px}
+html[data-theme] #app :is(header.focusHeader .v2add:is(:has(.caption68),.plusOnly69),.glassAdd03[data-label]){
+ background:color-mix(in srgb,var(--lime) 15%,var(--plus-base,#282a2d));
+ border:1px solid color-mix(in srgb,var(--lime) 64%,var(--plus-base,#282a2d));
+ color:var(--accent-ink)
+}
+html[data-theme=pink]{--plus-base:#fff}
+#app header.focusHeader .v2add.plusOnly69{width:44px!important;height:44px!important;padding:0}
+dialog.selectExercise69{max-height:76dvh;overflow-y:auto;overscroll-behavior:contain}
+dialog.selectExercise69 button{white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto}
+dialog.backupPrompt:is(.prompt69,.discard69){
+ border:1px solid var(--line,#ffffff26);border-radius:18px;outline:none;
+ box-sizing:border-box;box-shadow:0 10px 34px #0003;max-height:80dvh;overflow-y:auto
+}
+dialog.backupPrompt:is(.prompt69,.discard69) .btn{border:0;box-shadow:none;min-height:43px}
+dialog.backupPrompt:is(.prompt69,.discard69) .btn:not(:focus-visible){outline:none}
+dialog.backupPrompt:is(.prompt69,.discard69) .btn:is(.cancel69,.danger){background:#ff65721c;color:#ff9ca4}
+html[data-theme=pink] dialog.backupPrompt:is(.prompt69,.discard69) .btn:is(.cancel69,.danger){background:#ffe5e8;color:#ad2033}
+#app .focusList .focusRows.activeExercise69{outline:1px solid var(--lime);outline-color:color-mix(in srgb,var(--lime) 62%,transparent);outline-offset:-1px}
+#app .exercise48 .trainingName68{cursor:default}
+.prompt69 .activeName69{margin:0 0 6px;font-size:14px;overflow-wrap:anywhere}
+.activeName69 strong{color:var(--accent-ink)}
+.results69{max-height:40dvh;overflow:auto;overscroll-behavior:contain;margin:9px 0 4px;color:var(--muted);font-size:14px}
+.results69 button{display:block;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--line,#8884);width:100%;text-align:left;padding:11px 6px;font:inherit;font-weight:550;min-height:43px;overflow-wrap:anywhere}
+.results69 button:active{background:var(--sub)}
+#app .focusList .focusRows.panel:not(.activeExercise69){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lime) 23%,transparent)}
+
+dialog.backupPrompt.actions69{width:min(380px,calc(100% - 30px));padding:8px 14px 14px;border:1px solid var(--line,#8884);border-radius:19px;outline:none;box-shadow:0 12px 40px #0002;max-height:85dvh;overflow:auto;box-sizing:border-box}
+.actions69 .actionRow69{display:flex;align-items:center;width:100%;text-align:left;gap:14px;min-height:53px;padding:9px 5px;font:550 15px/1.35 -apple-system,system-ui,sans-serif;background:transparent;color:inherit;border:0;border-radius:12px;white-space:normal;overflow-wrap:anywhere}
+.actions69 .actionRow69:disabled{opacity:.42}
+.actions69 .actionRow69:active:not(:disabled){background:var(--sub)}
+.actions69 svg{width:23px;height:23px;flex:none;color:var(--accent-ink)}
+.actions69 hr{margin:4px 0;border:0;border-top:1px solid var(--line,#8885)}
+dialog.actions69 .btn.cancel69{margin-top:8px;background:#412d36;color:#ff9da5;min-height:44px;font-size:15px}
+html[data-theme=pink] dialog.actions69 .btn.cancel69{background:#ffe8eb;color:#ad2234}
+html[data-theme=dark] #app .categorySwipeFront .categoryBadge69{
+ background:#1b3036;color:var(--lime);box-shadow:inset 0 0 0 1px #92d9db3b
+}
+#app .categoryBadge69 .categoryIcon69{display:block;width:29px;height:29px}
+#app .categoryIcon69{stroke-width:1.55;fill:none;stroke:currentColor}
+
+#walkBook{position:fixed;left:0;top:44%;z-index:78;border:1px solid color-mix(in srgb,var(--lime) 55%,transparent);border-left:none;border-radius:0 24px 24px 0;background:var(--lime);color:var(--bg);width:29px;height:56px;padding:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-touch-callout:none;box-shadow:0 3px 12px #0003}
+#walkBook svg{width:20px;pointer-events:none}
+#walkBook.dim{opacity:.42}
+#walkBook.drag{opacity:1;width:36px}
+#walkBook[hidden]{display:none!important}
+#walkBook.rightV2{left:auto;right:0;border-radius:24px 0 0 24px}
+#walkBook{cursor:grab;-webkit-user-select:none}
+#walkBook.drag{cursor:grabbing}
+#walkBook{z-index:91;-webkit-tap-highlight-color:transparent}#walkBook svg{height:19px;width:19px}html[data-theme=pink] #walkBook{color:#102d43}
+html[data-theme] #walkBook{background:var(--fan-active);color:var(--fan-text);border-color:var(--fan-active)}
+
+#guide69{position:fixed;inset:0;display:block;border:0;background:var(--bg);width:100%;height:100vh;height:100dvh;z-index:2147483645}
+#guide69[hidden]{display:none!important}
+html.guideShown69,html.guideShown69 body{overflow:hidden!important;overscroll-behavior:none}
