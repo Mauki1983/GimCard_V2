@@ -595,7 +595,7 @@ html[data-theme=pink] .load{--high:#dc8538;--low:#929aa7}
 .loadAxis small{position:absolute;transform:translateX(-50%);color:var(--muted);font-size:10px}
 .loadRow>span:first-child{overflow-wrap:anywhere;padding-right:3px}
 .loadRow[aria-expanded=true]{color:var(--accent-ink)}
-.loadRow strong{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.loadRow strong{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .loadPlot{position:relative;height:clamp(34px,4.45vh,40px);display:flex;align-items:center}
 .loadPlot:before{content:'';position:absolute;inset:auto 0;height:9px;border-radius:20px;background:color-mix(in srgb,var(--muted) 14%,transparent)}
 .loadPlot i{position:absolute;inset-block:0;background:color-mix(in srgb,var(--lime) 10%,transparent);border-inline:1px dashed color-mix(in srgb,var(--lime) 53%,transparent)}
@@ -731,7 +731,7 @@ html[data-theme=pink] .logDayHeader .dayChart[aria-expanded=true]{color:white}
 .logDayHeader .dayChart .glyph{width:18px;height:18px}
 
 
-.sessionChart{margin:0 12px 8px;--columns:29% 1fr 32px;--hatch:repeating-linear-gradient(120deg,var(--accent-ink) 0 2px,transparent 2px 4px);border-top:1px solid var(--hair);padding-top:7px}
+.sessionChart{margin:0 12px 8px;--columns:29% 1fr 32px;border-top:1px solid var(--hair);padding-top:7px}
 .sessionChart .sessionTitle{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:4px}
 .sessionChart .sessionTitle small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
 .sessionTitle .focusRound{background:var(--sub);flex-shrink:0}
@@ -739,8 +739,8 @@ html[data-theme=pink] .logDayHeader .dayChart[aria-expanded=true]{color:white}
 .sessionChart .loadRow{height:auto}
 .sessionChart .loadRow strong{font-size:12px}
 .sessionChart .loadPlot b{display:flex;overflow:hidden;height:10px}
-.sessionChart .loadPlot b span{background:var(--lime)}
-.sessionChart .loadPlot b em,.keySplit span+span:before{background:var(--hatch)}
+.sessionChart .loadPlot b em{border-radius:0 12px 12px 0}.sessionChart .loadPlot b span[style="width:0%"]+em{border-radius:12px}.sessionChart .loadPlot b span{background:var(--lime)}
+.sessionChart .loadPlot b em,.keySplit span+span:before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent-ink)}
 .keySplit{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin:6px 0 3px}
 .keySplit span:before{content:"";display:inline-block;width:15px;height:8px;background:var(--lime);border-radius:8px;margin-right:5px}
 .compactFormActions{gap:12px}

@@ -35,7 +35,7 @@ function smartCards(){
   const historyGroups=(c.muscles.length?c.muscles:['']).filter(m=>priority(m)>0).map(group);
   for(const g of historyGroups){
    g.age=Math.min(g.age,n);
-   if(validSets(h.sets))g.sets+=Number(h.sets)*(db.muscleRoles?roleWeight(c,g.name):1/historyGroups.length)
+   if(validSets(h.sets))g.sets+=Number(h.sets)*roleWeight(c,g.name)
   }
  }
  for(const c of liveCards()){
@@ -57,7 +57,7 @@ function smartCards(){
  while(pool.length&&result.length<s.amount){
  pool.sort((a,b)=>score(b)-score(a)||a.c.id-b.c.id);
  const x=pool.shift();result.push(x.c);
- for(const g of x.groups)g.planned+=x.sets*(db.muscleRoles?roleWeight(x.c,g.name):1/x.groups.length);
+ for(const g of x.groups)g.planned+=x.sets*roleWeight(x.c,g.name);
  }
  return result;
 }
@@ -71,7 +71,7 @@ const smartLogo68='<span class="smartLogo68"><svg aria-hidden="true" viewBox="0 
 function smartTile(){
  if(key()!=='plans'||!smart().on)return '';
  renderedSmartDay=today();const n=filteredCardsV2(smartCards(),true).length;
- return `<div class="panel row smartTile"><button class="smartOpen row grow" data-action="smartOpen"><span class="thumb small">${smartIcon}</span><span class="grow"><strong>${smartLogo68}</strong><span class="small muted">${n} ${exerciseCountLabel(n)}</span></span></button>${smartGear()}</div>`;
+ return `<div class="panel row smartTile"><div class="smartOpen row grow"><span class="thumb small">${smartIcon}</span><span class="grow"><span class="smartTitle70"><button class="smartLaunch70" data-action="smartOpen"><strong>${smartLogo68}</strong></button>${settingHelpButton("smartInfo")}</span><span class="small muted">${n} ${exerciseCountLabel(n)}</span></span></div>${smartGear()}</div>`;
 }
 const screenLabels=()=>({smartConfig:uiText('Smart Training Einstellungen','Smart Training Settings'),smartPriority:uiText('Muskelgruppenprioritäten','Muscle group priorities'),smartOmit:uiText('Übungen','Exercises'),smartGyms:uiText('Studios','Gyms')});
 function smartHead(title,extra='',below=''){return `<div class="sectionSticky allExerciseHead scopedExerciseHead smartHead"><div class="row"><button class="back roundBack" data-action="back" aria-label="${uiText('Zurück','Back')}">${backGlyph()}</button><h2 class="grow">${title}</h2>${extra}</div>${below}</div>`}
@@ -168,7 +168,8 @@ function storeSimple(d,rows,perSet){
  if(changed.length){
   d.valueChanges.push({date:today(),recordedAt:Date.now(),unit,changed,values:rows.map(copyPair)});d.plannedNext=false
  }
- if(save())return true;
+ const changedValues=rows.some((v,i)=>['weight','reps'].some(k=>String(v[k]??'')!==String(before[i]?.[k]??'')));
+ if(save(changedValues))return true;
  Object.assign(d,old);state.noticeDeviceId=d.id;
  return false
 }
@@ -229,11 +230,13 @@ function applyChange(remove=false){
   }
  }
  const old={valueChanges:d.valueChanges,trainingValues:d.trainingValues,satzwerte:d.satzwerte};
+ let edited=remove;
  if(remove){
   if(entry.date===today())delete d.dayBase58;
   d.valueChanges=d.valueChanges.filter(x=>x!==entry)
  }else{
   const changed=rows.map(x=>({set:x.set,from:normalized([x.from])[0],to:normalized([x.to])[0]}));
+  edited=JSON.stringify(entry.changed)!==JSON.stringify(changed);
   const values=entry.values.map(copyPair);if(entry.date===today()&&d.dayBase58?.date===today())for(const x of changed)d.dayBase58.rows[(x.set||1)-1]=copyPair(x.from);
   const latest=d.valueChanges.at(-1)===entry&&unitOf(d)===unitOf(entry)&&!d.history.some(h=>byNewest(h,entry)<0);
   const current=working(d,values.length);
@@ -247,7 +250,7 @@ function applyChange(remove=false){
   }
   d.valueChanges=d.valueChanges.map(x=>x===entry?{...entry,changed,values}:x)
  }
- if(!save()){Object.assign(d,old);draft.error=state.notice;state.notice='';render();return}
+ if(!save(edited)){Object.assign(d,old);draft.error=state.notice;state.notice='';render();return}
  if(state.statsMetric==='gains'&&!db.devices.some(v=>simpleChanges(v).length))state.statsMetric='trainings';
  changeEdit=null;focusBuffers.delete(d.id);focus.drafts.delete(d.id);render()
 }
@@ -519,7 +522,8 @@ function exerciseLabel(c){
  const i=c.preset03-1;
  return language==='en'&&presetCards03[i]?.name===c.name?presetNames03[i]:c.name
 }
-let db=loaded58||initial();
+let db=loaded58;
+db.muscleRoles??=true;
 const categoryTranslations={muscles:{Schulter:'Shoulders',Gluteus:'Glutes',Unterarme:'Forearms','Rücken oben':'Upper Back','Rücken unten':'Lower Back',Waden:'Calves',Oberschenkel:'Thighs',Hamstrings:'Hamstrings',Adduktoren:'Adductors',Latissimus:'Lats',Brust:'Chest',Rücken:'Back',Schultern:'Shoulders',Bizeps:'Biceps',Trizeps:'Triceps',Beine:'Legs',Bauch:'Abs'},plans:{'Push-Tag':'Push Day','Pull-Tag':'Pull Day',Oberkörper:'Upper Body',Unterkörper:'Lower Body','Plan A':'Plan A','Plan B':'Plan B'}};
 function initCategoryDefaults(data){identifyPresets03(data);if(!data.categoryDefaults){data.categoryDefaults={};for(const k of ['muscles','plans'])data.categoryDefaults[k]=data[k].filter(n=>Object.hasOwn(categoryTranslations[k],n));}}
 const validSets=n=>Number.isInteger(Number(n))&&Number(n)>=1&&Number(n)<=10;
@@ -542,17 +546,23 @@ const defaultUnit=()=>db.defaultUnit==='lb'?'lb':'kg';
 const statsView={overview:false,load:false};
 const state={loadSort:0,primaryOnly:false,loadDetail:null,loadEdit:false,categorySortOpen:false,allSortOpen:false,allSortDraft:null,tab:'all',category:null,screen:'home',manage:false,addingCategory:false,filterOpen:false,filters:[],searchOpen:false,searchText:'',sorting:false,cardId:null,deviceId:null,cardDraft:null,deviceDraft:null,editing:false,editingName:null,categoryName:'',studioName:'',openLog:null,logWeight:'',logReps:'',logPlanned:false,editDate:null,notes:'',confirm:null,notice:'',noticeDeviceId:null,photoTarget:null,zoomPhoto:null,menuOpen:false,cardOrigin:null,expandedLogDays:[],statsMode:'week',statsYear:new Date().getFullYear(),statsSelected:null,statsMetric:'trainings',statsFilterOpen:false,statsAutoScroll:true};
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),attr=esc;
-const save=()=>{try{captureSessions();transaction58(true,db).then(()=>channel58?.postMessage('update')).catch(storageError58);return true}catch(e){storageError58(e);return false}};
-if(channel58)channel58.onmessage=async event=>{try{if(event.data==='resetAll68'){sessionStorage.removeItem(filterKeyV2);location.reload();return}db=await transaction58(false);initSetDefaults(db);initCategoryDefaults(db);focusBuffers.clear();focus.drafts.clear();render()}catch(e){storageError58(e)}};
+const save=(simpleValuesChanged=false)=>{try{
+ captureSessions();
+ const token=simpleValuesChanged===true&&simpleMode()&&reminder().enabled!==false?{day:today(),generation:backupGeneration}:null;
+ transaction58(true,db).then(()=>{
+  if(token&&token.generation===backupGeneration)noteRecording(token.day);
+  channel58?.postMessage('update')
+ }).catch(storageError58);return true}catch(e){storageError58(e);return false}};
+if(channel58)channel58.onmessage=async event=>{try{if(event.data==='resetAll68'){focus.active=false;sessionStorage.removeItem(filterKeyV2);location.reload();return}db=validate70(await transaction58(false));db.muscleRoles??=true;initSetDefaults(db);initCategoryDefaults(db);focusBuffers.clear();focus.drafts.clear();render()}catch(e){storageError58(e)}};
 let displayDay;
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const dateFmt=v=>v?(language==='en'?new Intl.DateTimeFormat('en-GB').format(new Date(v+'T12:00:00')):v.split('-').reverse().join('.')):'–';
 const card=id=>draft69?.c.id===Number(id)?draft69.c:db.cards.find(c=>c.id===Number(id)),device=id=>db.devices.find(d=>d.id===Number(id));
 const liveCards=()=>db.cards.filter(c=>!c.archived);
 const liveDevices=()=>{const ids=new Set(liveCards().map(c=>c.id));return db.devices.filter(d=>!d.archived&&ids.has(d.card))};
-function captureSessions(){
- const parents=new Map(db.cards.map(c=>[c.id,c]));
- for(const d of db.devices){
+function captureSessions(data=db){
+ const parents=new Map(data.cards.map(c=>[c.id,c]));
+ for(const d of data.devices){
   const c=parents.get(d.card);if(!c)continue;
   for(const h of d.history)if(!h.recorded)h.recorded={exercise:c.name,defaultName68:c.defaultName68,preset03:c.preset03,variant:d.name,studio:d.studio,muscles:[...c.muscles],secondaryMuscles:[...(c.secondaryMuscles||[])],plans:[...c.plans]}
  }
@@ -569,10 +579,10 @@ function journal(){
  }
  return items
 }
-function reserveIds(){
- const past=db.pastVariants||[];
- db.cardSequence=Math.max(db.cardSequence||0,...db.cards.map(c=>c.id),...past.map(d=>d.card));
- db.variantSequence=Math.max(db.variantSequence||0,...db.devices.map(d=>d.id),...past.map(d=>d.id))
+function reserveIds(data=db){
+ const past=data.pastVariants||[];
+ data.cardSequence=Math.max(data.cardSequence||0,...data.cards.map(c=>c.id),...past.map(d=>d.card));
+ data.variantSequence=Math.max(data.variantSequence||0,...data.devices.map(d=>d.id),...past.map(d=>d.id))
 }
 function newItemId(isCard){reserveIds();return isCard?++db.cardSequence:++db.variantSequence}
 function preserveDeleted(kind,id){
@@ -654,7 +664,7 @@ function archiveUI(){
   const args=' data-id="'+item.id+'" data-kind="'+vault.tab+'"';
   return `<div class="panel vaultItem" data-match="${attr([exerciseLabel(item),exerciseLabel(c),item.studio].join(' ').toLocaleLowerCase())}"><div class="row">${thumb(item.photo,true,true,variant)}<div class="grow"><div class="cardname">${esc(exerciseLabel(item))}</div><div class="small muted">${info}</div>${locked?'<div class="small muted">'+t('Zuerst Übung wiederherstellen','Restore exercise first')+'</div>':''}</div></div><div class="vaultActions"><button class="formRound deleteFormIcon" data-action="vaultDelete"${args} aria-label="${remove}">${trashGlyph()}</button><button class="vaultRestore" data-action="vaultRestore"${args} ${locked?'disabled':''}>${archiveIcon(true)}${label}</button></div></div>`
  }).join('');
- return `<div class="sectionSticky vaultHead allExerciseHead"><div class="row">${backUI()}<h1>${t('Archiv','Archive')}</h1></div><div class="vaultTabs">${tabs}</div>${vaultToolbar()}</div>${rows}<div class="empty" id="vaultEmpty">${all.length?t('Keine Treffer','No matches'):variant?t('Keine archivierten Varianten','No archived variants'):t('Keine archivierten Übungen','No archived exercises')}</div>`
+ return `<div class="sectionSticky vaultHead allExerciseHead"><div class="row">${backUI()}<h1>${t('Archiv','Archive')}</h1>${settingHelpButton('archiveInfo')}</div><div class="vaultTabs">${tabs}</div>${vaultToolbar()}</div>${rows}<div class="empty" id="vaultEmpty">${all.length?t('Keine Treffer','No matches'):variant?t('Keine archivierten Varianten','No archived variants'):t('Keine archivierten Übungen','No archived exercises')}</div>`
 }
 function searchArchive(){
  const empty=$('vaultEmpty');if(!empty)return;
@@ -994,6 +1004,7 @@ function switchTraining(n){
  focus.open=focus.searchOpen=false;focus.expanded.clear();active69=null;
  deck48.peek=null;deck48.cards=n===1;deck48.current=deck48.chosen=null;deck48.order=[];deck48.complete=deck48.review=false;
  focus.active=n!==0;
+ if(n)workoutDay70=today();else clearWorkout70();
  if(n){
   state.menuOpen=false;state.screen='focus';state.confirm=null;state.notice='';state.noticeDeviceId=null;
 
@@ -1290,7 +1301,7 @@ function mountDeck48(){
    old.querySelector('.chosen')?.classList.remove('chosen');
    old.querySelector('[aria-pressed=true].hit48')?.setAttribute('aria-pressed','false');
   }
-  z.current=+page.dataset.id;z.chosen=selectedId(i);
+  z.current=+page.dataset.id;z.chosen=selectedId(i);queueMicrotask(rememberWorkout70);
   if(z.peek&&z.current!==z.peek.id){z.peek=null;render();return}
   requestAnimationFrame(()=>center59());
  };
@@ -1402,9 +1413,8 @@ function openSwapDialog(id=deck48.current){
  dialog.setAttribute('aria-labelledby','swapTitle');
  dialog.innerHTML=`<form method="dialog"><div class="row"><h2 class="grow" id="swapTitle">${t('Alternative wählen','Choose alternative')}</h2><button class="iconBtn" type="submit" aria-label="${t('Schließen','Close')}">×</button></div>
  <div class="swapFrom">${esc(t(source.name+' ersetzen','Replace '+source.name))}</div><div class="swapMuscles">${esc(muscles)}</div>
- <div class="swapOptions">${choices.map(({exercise:c,devices})=>{
- const sub=[...new Set(devices.map(d=>[variantLabel68(d),studioLabel(d.studio)].filter(Boolean).join(' · ')))].join(' / ');
- return `<label class="swapOption"><span><strong>${esc(exerciseLabel(c))}</strong><small>${esc(sub)}</small></span><input type="radio" name="alternative" value="${c.id}"></label>`;
+ <div class="swapOptions">${choices.map(({exercise:c})=>{
+ return `<label class="swapOption"><span><strong>${esc(exerciseLabel(c))}</strong></span><input type="radio" name="alternative" value="${c.id}"></label>`;
  }).join('')}</div>
  <p>${t('Dein Trainingsplan bleibt unverändert.','Your workout plan stays unchanged.')}</p>
  <button type="button" class="btn full" disabled>${t('Nur heute ersetzen','Replace for today')}</button></form>`;
@@ -1428,7 +1438,7 @@ function openSwapDialog(id=deck48.current){
 const focusItems=()=>{const cards=sortEntries(focusScopeCards().filter(c=>exerciseLabel(c).toLocaleLowerCase().includes(focus.search.trim().toLocaleLowerCase())&&matchesTags(c,focus.tags))),rank=new Map(cards.map((c,i)=>[c.id,i]));const variants=sortEntries(liveDevices().filter(d=>rank.has(d.card)&&(!inSmart()||available(d))&&studioMatch(d,focus.studios)),true);return substituteTrainingItems(variants.sort((a,b)=>rank.get(a.card)-rank.get(b.card)))};
 const trainingValues=d=>{const v=d.trainingValues||last(d);return {weight:String(v?.weight??''),reps:String(v?.reps??'')}};
 const focusValues=d=>focus.drafts.get(d.id)||trainingValues(d);
-const focusRecorded=(h,v,d)=>multi(d)?!!h&&unitOf(d)===unitOf(h)&&sameRows(focusBuffers.get(d.id)||working(d),pastRows(h)):!!h&&unitOf(h)===unitOf(d)&&String(v.weight).trim()!==''&&String(v.reps).trim()!==''&&Number(v.weight)===h.weight&&Number(v.reps)===h.reps&&(!validSets(h.sets)||Number(h.sets)===setsOf(d));
+const focusRecorded=(h,v,d)=>multi(d)?!!h&&unitOf(d)===unitOf(h)&&sameRows(focusBuffers.get(d.id)||working(d),pastRows(h)):!!h&&!historical(h)&&unitOf(h)===unitOf(d)&&String(v.weight).trim()!==''&&String(v.reps).trim()!==''&&Number(v.weight)===h.weight&&Number(v.reps)===h.reps&&(!validSets(h.sets)||Number(h.sets)===setsOf(d));
 const setCountLabel=n=>n+' '+uiText(n===1?'Satz':'Sätze',n===1?'set':'sets');
 const setOptions=n=>Array.from({length:9},(_,i)=>i+1).map(x=>`<option value="${x}" ${x===n?'selected':''}>${setCountLabel(x)}</option>`).join('');
 const setsControl=d=>`<span class="setsControl"><span aria-hidden="true">${setCountLabel(setsOf(d))} <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m3 6 5 5 5-5"/></svg></span><button type="button" class="pick58" data-action="sets58" data-id="${d.id}" aria-label="${setCountLabel(setsOf(d))}"></button></span>`;
@@ -1521,7 +1531,7 @@ const menuUI=()=>state.menuOpen?`<div class="mainMenu compactMenu">
 <button data-action="settings">${glyph('settings')}${uiText('Einstellungen','Settings')}</button>
 <div class="backupRow">${glyph('backup')}<span>Backup</span>${settingHelpButton('backupInfo')}
 <div class="backupChoices"><button data-action="import">Import</button><button data-action="export">Export</button></div></div>
-<button data-action="vaultOpen">${archiveIcon()}${uiText('Archiv','Archive')}</button>
+<div class="backupRow archiveMenuRow"><button data-action="vaultOpen">${archiveIcon()}${uiText('Archiv','Archive')}</button>${settingHelpButton('archiveInfo')}</div>
 <button data-action="guide">${glyph('help')}${uiText('Anleitung','User guide')}</button></div>`:'';
 const isoWeekInfo=date=>{const d=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()));d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));const y=d.getUTCFullYear(),first=new Date(Date.UTC(y,0,1));return {year:y,week:Math.ceil((((d-first)/86400000)+1)/7)}};
 const weekCount=y=>isoWeekInfo(new Date(Date.UTC(y,11,28))).week;
@@ -1723,11 +1733,13 @@ function updateReminder(changes){
  try{localStorage.setItem(reminderKey,JSON.stringify(next))}catch{return false}
  reminderState=next;return true;
 }
-function noteRecording(){
+let backupGeneration=0;
+function noteRecording(day=today()){
  const r=reminder();
- if(r.enabled!==false&&!r.pending)updateReminder({pending:today()});
+ if(r.enabled!==false&&!r.pending)updateReminder({pending:day});
 }
 function finishReminder(){
+ backupGeneration++;
  updateReminder({pending:null});
  if(reminderDialog?.open)reminderDialog.close();
 }
@@ -1749,12 +1761,11 @@ function exportBackup(){
 }
 function checkBackupReminder(){
  if(guideShown69)return;
- if(simpleMode())return;
  if(document.hidden||reminderDialog?.open)return;
  const r=reminder(),day=today();
  if(r.enabled===false||!r.pending||r.pending>=day||r.asked===day)return;
  const heading=uiText('Backup erstellen?','Create a backup?');
- const body=uiText('Du hast neue Trainingseinheiten aufgezeichnet. Möchtest du jetzt ein vollständiges Backup exportieren?','You have recorded new workouts. Would you like to export a full backup now?');
+ const body=uiText('Deine Trainingsdaten haben sich geändert. Möchtest du jetzt ein vollständiges Backup exportieren?','Your training data has changed. Would you like to export a full backup now?');
  const dialog=document.createElement('dialog');
  if(typeof dialog.showModal!=='function'){
   updateReminder({asked:day});
@@ -1784,12 +1795,41 @@ function updatePhotoOverlay(){const overlay=$('photoOverlay');if(!overlay)return
  overlay.hidden=false;overlay.innerHTML=`${uiText("<div class=\"photoLightbox\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Gerätefoto in Großansicht\"><button type=\"button\" class=\"photoClose\" data-action=\"closeZoom\" aria-label=\"Bild schließen\">×</button><img decoding=\"sync\" src=\"","<div class=\"photoLightbox\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Full-size machine photo\"><button type=\"button\" class=\"photoClose\" data-action=\"closeZoom\" aria-label=\"Close image\">×</button><img decoding=\"sync\" src=\"")}${attr(state.zoomPhoto)}" alt="${uiText('Gerätefoto vollständig vergrößert','Full-size machine photo')}"></div>`;document.body.classList.add('photoOpen');overlay.querySelector('.photoClose').focus({preventScroll:true})}
 $('photoOverlay').addEventListener('click',e=>{if(e.target.closest('[data-action="closeZoom"]')||e.target.classList.contains('photoLightbox')){state.zoomPhoto=null;updatePhotoOverlay()}});
 function settingHelp(key){
+ if(key==='designB')return [uiText('Modusauswahl','Mode selector'),'']
+ if(key==='smartInfo')return ['Smart Training',uiText(`Smart Training erstellt dir automatisch einen Trainingsplan auf Basis deiner bisherigen Aufzeichnungen.
+
+Je regelmäßiger du dein Training aufzeichnest, desto besser kann Smart Training deinen Trainingsplan auf dich abstimmen.
+
+Dabei werden drei Faktoren berücksichtigt:
+
+• Muskelbelastung – Welche Muskelgruppen wurden im Verhältnis zu deinen Prioritäten zu wenig trainiert?
+
+• Muskelgruppen – Wie lange liegt das letzte Training der jeweiligen Muskelgruppe zurück?
+
+• Übungen – Wie lange hast du die jeweilige Übung nicht mehr ausgeführt?
+
+Für die Muskelbelastung zählen die Sätze der letzten 7, 14 oder 28 Tage. Übungen und Muskelgruppen, die du innerhalb dieses Zeitraums nicht trainiert hast, erhalten die höchste Bewertung für die Trainingspause.`,`Smart Training automatically creates a workout plan based on your training history.
+
+The more consistently you log your workouts, the better Smart Training can tailor your plan to you.
+
+It considers three factors:
+
+• Training volume – Which muscle groups have you trained too little relative to your priorities?
+
+• Muscle groups – How long has it been since you last trained each muscle group?
+
+• Exercises – How long has it been since you last performed each exercise?
+
+Training volume includes sets from the last 7, 14 or 28 days. Exercises and muscle groups you haven’t trained during this period receive the maximum score for time since last training.`)]
+ if(key==='defaultSets')return [uiText('Standardsatzanzahl','Default sets'),uiText('Hier legst du fest, wie viele Sätze bei neuen Varianten voreingestellt sind. Bestehende Varianten bleiben unverändert. Tippe in einer Variante auf die Satzanzahl, um sie anzupassen oder einzelne Sätze zu erfassen.','Choose the default number of sets for new variants. Existing variants stay unchanged. Tap the set count in a variant to change it or record individual sets.')];
  if(key==='edgeV2')return [uiText('Zurück-Button','Back button'),uiText('Links oder rechts\nWähle die Bildschirmseite und ziehe den Button am Rand auf die gewünschte Höhe.\n\nAus\nDer Button wird ausgeblendet.\n\nDu kannst bei allen drei Einstellungen vom linken Bildschirmrand nach rechts wischen, um zurückzugehen.','Left or right\nChoose a side and drag the button along the edge to adjust its height.\n\nOff\nThe button is hidden.\n\nYou can always swipe right from the left edge to go back.')];
+ if(key==='archiveInfo')return [uiText('Archiv','Archive'),uiText('Archiviere Übungen oder Varianten beim Bearbeiten. Deine Trainingsdaten bleiben erhalten.\n\nWähle im Archiv „Übungen“ oder „Varianten“ und tippe auf „Wiederherstellen“. Ist die gesamte Übung archiviert, stelle sie zuerst wieder her.','Archive exercises or variants while editing them. Your training data is preserved.\n\nIn the archive, choose Exercises or Variants and tap Restore. If the entire exercise is archived, restore it first.')];
  if(key==='backupInfo'){
   const last=reminder().exportDate;
-  return ['Backup',uiText('Backups enthalten Übungen, Varianten, Fotos und Trainingsaufzeichnungen.','Backups include exercises, variants, photos and workout records.')+'\n\n'+uiText('Letzter Export: ','Last export: ')+(last?dateFmt(last):uiText('Noch kein Export erfasst','No export recorded yet'))]
+  return ['Backup',uiText('GymCards speichert deine Daten auf diesem Gerät. Sichere sie regelmäßig über „Export“ außerhalb der App. Ein Import ersetzt alle aktuellen Daten.\n\nNach einer Aufzeichnung oder geänderten Trainingswerten im Simple Mode erscheint die Erinnerung ab dem nächsten Tag höchstens einmal täglich. Du kannst sie in den Einstellungen ausschalten.','GymCards stores your data on this device. Use Export regularly to save a copy outside the app. Import replaces all current data.\n\nAfter recording a workout or changing training values in Simple Mode, reminders appear at most once a day starting the next day. Turn them off in Settings.')+'\n\n'+uiText('Letzter Export: ','Last export: ')+(last?dateFmt(last):uiText('Noch kein Export erfasst','No export recorded yet'))]
  }
  switch(key){
+  case 'backupSwitch':return [uiText('Backup-Erinnerung','Backup reminder'),uiText('Nach einer Trainingsaufzeichnung oder einer Änderung deiner Trainingswerte im Simple Mode erinnert dich GymCards ab dem nächsten Tag beim Öffnen der App an ein Backup. Die Erinnerung erscheint höchstens einmal täglich, bis du ein Backup exportierst.','After you record a workout or change your training values in Simple Mode, GymCards reminds you to back up when you open the app starting the next day. The reminder appears at most once a day until you export a backup.')];
   case 'simpleSwitch':return ['Simple Mode',uiText('Du änderst nur deine Werte. Höheres Gewicht oder mehr Wiederholungen bei gleichem Gewicht erscheinen im Verlauf. Logbuch, Statistik und Smart Training pausieren. Beim Ausschalten kehrt deine bisherige Smart-Training-Einstellung zurück.','Edit values without logging workouts. More weight or more reps at the same weight appear in history. The logbook, statistics and Smart Training pause. Your previous Smart Training setting returns when you turn this mode off.')];
   case 'modeHelp':{
    const intro=deck48.cards?uiText('Wische zwischen Übungen und wähle eine Variante. Die Liste unten öffnet den Stapel. Mit den Wechselpfeilen tauschst du die aktuelle Übung für dieses Training.','Swipe through exercises and select a variant. Open the stack with the list button. Use the swap arrows to replace this exercise for the current workout.'):uiText('Tippe auf einen Übungsnamen, um die Varianten aufzuklappen. Nutze Suche und Filter für die Auswahl. Die Wechselpfeile neben dem Namen tauschen die Übung für dieses Training.','Tap an exercise name to expand its variants. Search or filter the list. The arrows beside the name replace the exercise for this workout.');
@@ -1808,6 +1848,16 @@ function settingHelpButton(key){
  if(!info)return '';
  return `<button type="button" class="settingInfo" data-action="settingInfo" data-name="${key}" aria-label="${attr(uiText('Information zu ','About ')+info[0])}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="6.4" r="1" fill="currentColor" stroke="none"/><path d="M10 9v5" stroke-linecap="round"/></svg></button>`;
 }
+function designInfoB(dialog){
+ dialog.classList.add('designInfoB')
+ const preview=document.createElement('div')
+ preview.id='settingHelpText'
+ preview.innerHTML=[false,true].map(slider=>{
+  const label=slider?uiText('V2 · Schieber','V2 · Slider'):uiText('V1 · Fächer','V1 · Fan')
+  return '<figure><div inert aria-hidden="true">'+(slider?sliderB(0,true):fanButtonB(true))+'</div><figcaption>'+label+'</figcaption></figure>'
+ }).join('')
+ dialog.querySelector('p').replaceWith(preview)
+}
 function showSettingInfo(key){
  const info=settingHelp(key);
  if(!info)return;
@@ -1816,6 +1866,14 @@ function showSettingInfo(key){
  dialog.setAttribute('aria-labelledby','settingHelpTitle');
  dialog.setAttribute('aria-describedby','settingHelpText');
  dialog.innerHTML=`<h2 id="settingHelpTitle">${esc(info[0])}</h2><p id="settingHelpText">${esc(info[1])}</p><form method="dialog"><button class="btn" autofocus>OK</button></form>`;
+ if(key==='designB')designInfoB(dialog);
+ if(key==='smartInfo'){
+  dialog.classList.add('smartHelp70');
+  dialog.querySelector('button').removeAttribute('autofocus');
+  const title=dialog.querySelector('h2');
+  title.tabIndex=-1;title.setAttribute('autofocus','');
+  dialog.querySelector('p').innerHTML=esc(info[1]).replace(/^• (.+?) – /gm,'• <strong>$1</strong> – ');
+ }
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('click',e=>{
   if(e.target!==dialog)return;
@@ -1824,15 +1882,21 @@ function showSettingInfo(key){
  });
  document.body.append(dialog);
  dialog.showModal();
+ if(key==='smartInfo'){
+  dialog.querySelector('h2').focus({preventScroll:true});
+  dialog.querySelector('p').scrollTop=0;
+ }
+ if(key==='smartInfo'||key==='designB')dialog.scrollTop=0;
 }
 const unitSwitch=(label,left,right,on,action,disabled=false)=>`<div class="settingRow${action==='separateSets'?' setsFollow':''}"><span class="settingLabel">${label}${settingHelpButton(action)}${disabled?'<small class="muted">'+uiText('Im Simple Mode deaktiviert','Disabled in Simple Mode')+'</small>':''}</span><button type="button" class="settingSwitch" data-action="${action}" role="switch" aria-label="${label}: ${on?right:left}" aria-checked="${on}" ${disabled?'disabled':''}><span class="${!on?'selected':''}">${left}</span><span class="focusTrack ${on?'on':''}"><i></i></span><span class="${on?'selected':''}">${right}</span></button></div>`;
 const settingsUI=()=>`<div class="panel settingsPanel">
 ${unitSwitch(uiText("Farbschema","Color scheme"),uiText("Dunkel","Dark"),uiText("Hell","Light"),theme==='pink','themeSwitch')}
 ${unitSwitch(uiText('Sprache','Language'),'DE','EN',language==='en','language')}
+${unitSwitch(uiText('Modusauswahl','Mode selector'),'V1','V2',useB,'designB')}
 <div class="settingRow edgeRow68"><span class="settingLabel">${uiText('Zurück-Button','Back button')}${settingHelpButton('edgeV2')}</span><div class="settingSwitch edgeOptions68" role="group" aria-label="${uiText('Zurück-Button','Back button')}">${['left','right','off'].map((k,i)=>`<button class="${edge68===k?'selected':''}" data-action="edgeV2" data-edge="${k}" aria-pressed="${edge68===k}">${[uiText('Links','Left'),uiText('Rechts','Right'),uiText('Aus','Off')][i]}</button>`).join('')}</div></div>
 ${unitSwitch(uiText("Backup-Erinnerung","Backup reminder"),uiText("Aus","Off"),uiText("Ein","On"),reminder().enabled!==false,"backupSwitch")}
 ${unitSwitch(uiText("Gewichtseinheit","Weight unit"),'kg','lb',defaultUnit()==='lb','defaultUnit')}
-<div class="settingRow"><span>${uiText('Standardsatzanzahl','Default sets')}</span><select class="field defaultSetsSelect" id="defaultSets" aria-label="${uiText('Standardsatzanzahl','Default sets')}">${Array.from({length:9},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===defaultSets()?'selected':''}>${n}</option>`).join('')}</select></div>
+<div class="settingRow"><span class="settingLabel">${uiText('Standardsatzanzahl','Default sets')}${settingHelpButton('defaultSets')}</span><select class="field defaultSetsSelect" id="defaultSets" aria-label="${uiText('Standardsatzanzahl','Default sets')}">${Array.from({length:9},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===defaultSets()?'selected':''}>${n}</option>`).join('')}</select></div>
 ${globalSets58&&unitSwitch(uiText("Einzelne Sätze erfassen","Record individual sets"),uiText("Aus","Off"),uiText("Ein","On"),!!db.separateSets,"separateSets")||""}
 ${unitSwitch("Simple Mode",uiText("Aus","Off"),uiText("Ein","On"),simpleMode(),"simpleSwitch")}
 ${unitSwitch("Smart Training",uiText("Aus","Off"),uiText("Ein","On"),smart().on,"smartSwitch",simpleMode())}
@@ -2022,7 +2086,94 @@ let edge68=localStorage.getItem(edgeKey68)==='off'?'off':localStorage.getItem(ed
 const modeV2=()=>focus.active?(deck48.cards?1:-1):0;
 const iconV2=n=>!n?brandMark:'<svg class="trainingV2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">'+(n===1?cardMark:'<path d="M2 8 12 3 22 8 12 13Z M2 12l10 5 10-5 M2 16l10 5 10-5"/>')+'</svg>';
 let menuOriginV2=null;
+const modeDesignKey='gymcards-mode-design'
+let useB=localStorage.getItem(modeDesignKey)==='V2'
+function fanButtonB(preview=false){
+ const n=preview?0:modeV2()
+ return `<button class="fanButtonB" ${preview?'':'id="v2logo"'} data-pick="${n}" aria-label="${uiText('Trainingsmodus auswählen','Select training mode')}" ${preview||focusAvailable()?'':'disabled'} ${!preview&&searchV2?'inert':''}>${iconV2(n)}</button>`
+}
+function sliderB(current=modeV2(),active=focusAvailable()){
+ return '<div class="sliderB" role="group" aria-label="'+uiText('Modusauswahl','Mode selector')+'" aria-disabled="'+!active+'">'+[-1,0,1].map(n=>{
+ const pos=(n-current+4)%3-1
+ return '<button type="button" data-choice="'+n+'" style="--pos:'+pos+'" aria-label="'+[uiText('Stapel','Stack'),'Standard',uiText('Karten','Cards')][n+1]+'" aria-pressed="'+(pos===0)+'" '+(active?'':'disabled')+'><span><i>'+iconV2(n)+'</i></span></button>'
+ }).join('')+'</div>'
+}
+let gestureB,blockB=0
+function cancelB(){
+ const g=gestureB
+ if(!g)return
+ gestureB=null;clearTimeout(g.timer)
+ if(g.panel){g.panel.remove();lockFanV2(false)}
+}
+function openRailB(g){
+ if(gestureB!==g||!g.box.isConnected||!focusAvailable())return cancelB()
+ const panel=g.panel=document.createElement('div')
+ panel.className='modeRailB'
+ const mid=modeV2()
+ g.order=[-1,0,1].map(offset=>(mid+offset+4)%3-1)
+ panel.innerHTML='<div class="railSheetB"><div class="railLineB"><i></i></div>'+g.order.map(n=>'<div class="railModeB" data-n="'+n+'"><b>'+iconV2(n)+'</b><small>'+ (n?uiText('Trainingsmodus','Training mode'):uiText('Bearbeitungsmodus','Edit mode'))+'</small><strong>'+[uiText('Stapel','Stack'),'Standard',uiText('Karten','Cards')][n+1]+'</strong></div>').join('')+'</div>'
+ document.body.append(panel)
+ lockFanV2(true)
+ g.cells=Array.from(panel.querySelectorAll('.railModeB'))
+ g.line=panel.querySelector('.railLineB')
+ g.mid=panel.clientWidth/2
+ g.step=g.line.getBoundingClientRect().width/2
+ g.origin=g.btn?g.order.indexOf(+g.btn.dataset.choice)-1:0
+ slideB(g,g.lastX,g.lastY)
+}
+function slideB(g,x,y){
+ const dx=x-g.x
+ const below=y>g.panel.querySelector('.railSheetB').getBoundingClientRect().bottom+36
+ const offset=y>g.y+30?(x-g.mid)/g.step:g.origin+dx/g.step
+ const t=Math.max(-1,Math.min(1,offset))
+ const index=below?-1:t<-.43?0:t>.43?2:1
+ g.index=index
+ g.line.style.setProperty('--shift',((t+1)*50)+'%')
+ for(const [i,c] of g.cells.entries())c.classList.toggle('picked',i===index)
+ g.line.style.color=index<0?'var(--muted)':g.order[index]?'var(--fan-active)':'var(--fan-base)'
+}
+window.addEventListener('pointerdown',e=>{
+ const box=e.target.closest('.sliderB')
+ if(!box||!focusAvailable()||!e.isPrimary||e.button!==0||searchV2)return
+ cancelB()
+ const btn=e.target.closest('button')
+ const g=gestureB={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,id:e.pointerId,btn,box}
+ g.timer=setTimeout(()=>openRailB(g),200)
+ try{(btn||box).setPointerCapture(e.pointerId)}catch{}
+ e.stopImmediatePropagation()
+},true)
+window.addEventListener('pointermove',e=>{
+ const g=gestureB;if(!g||g.id!==e.pointerId)return
+ stopFanEvent(e)
+ g.lastX=e.clientX;g.lastY=e.clientY
+ if(g.panel)slideB(g,g.lastX,g.lastY)
+},true)
+for(const name of ['pointercancel','lostpointercapture'])window.addEventListener(name,e=>{if(gestureB?.id===e.pointerId)cancelB()},true)
+window.addEventListener('contextmenu',e=>{if(gestureB||e.target.closest('.sliderB'))e.preventDefault()},true)
+for(const name of ['blur','pagehide','orientationchange'])window.addEventListener(name,cancelB)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelB()})
+window.addEventListener('keydown',e=>{if(gestureB&&e.key==='Escape'){stopFanEvent(e);cancelB()}},true)
+window.addEventListener('pointerup',e=>{
+ const g=gestureB;if(!g||g.id!==e.pointerId)return
+ const dx=e.clientX-g.x
+ stopFanEvent(e);blockB=Date.now()+320
+ if(g.panel){
+  slideB(g,e.clientX,e.clientY)
+  const n=g.order[g.index];cancelB()
+  if(n!==undefined&&n!==modeV2())pickV2(n)
+  return
+ }
+ cancelB()
+ if(Math.abs(e.clientY-g.y)>Math.max(28,Math.abs(dx)))return
+ if(Math.abs(dx)>=19)pickV2((modeV2()-Math.sign(dx)+4)%3-1)
+ else if(g.btn&&+g.btn.dataset.choice!==modeV2())pickV2(+g.btn.dataset.choice)
+},true)
+window.addEventListener('click',e=>{
+ const b=e.target.closest('.sliderB button')
+ if(b){e.stopImmediatePropagation();if(!b.disabled&&(!e.detail||Date.now()>blockB))pickV2(+b.dataset.choice)}
+},true)
 function headerV2(){
+ 
  const cat=state.screen==='home'&&['muscles','plans'].includes(state.tab)&&!state.category&&!state.categorySortEditing&&!state.editingName;
  const group=state.tab==='muscles';
  const label=group?uiText('Muskelgruppe anlegen','Create muscle group'):uiText('Trainingsplan anlegen','Create workout plan');
@@ -2039,7 +2190,7 @@ function headerV2(){
  side.hidden=edge68==='off'||state.screen==='focus'||!state.addingCategory&&state.screen==='home'&&!state.category&&!state.menuOpen&&!searchV2&&!state.categorySortEditing&&!state.allSortDraft&&!state.editingName&&!state.filterOpen&&!state.allSortOpen&&!state.categorySortOpen&&!state.manage;
  side.setAttribute('aria-label','Zurück, vertikal verschiebbar');
  const left=list?`<div id="v2search" class="v2pill${searchV2?' open':''}">${menu}<button class="${active?'marked':''}" data-find aria-label="Suchen" aria-expanded="${searchV2}" aria-controls="queryV2">${glyph('search')}</button><div class="v2editor" ${searchV2?'':'inert'}><input id="queryV2" type="search" placeholder="${uiText('Übung suchen','Search exercises')}" aria-label="${uiText('Übung suchen','Search exercises')}" value="${attr(state.searchText)}"><button data-find aria-label="Suche schließen">×</button></div></div>`:focus.active?modeLabel:`<div class="v2pill">${menu}${editCat}</div>`;
- return `<header class="focusHeader"><div class="v2left">${left}</div><button id="v2logo" data-pick="${modeV2()}" aria-label="${uiText('Trainingsmodus auswählen','Select training mode')}" ${focusAvailable()?'':'disabled'} ${searchV2?'inert':''}>${iconV2(modeV2())}</button>${searchV2?right.replace('<button ','<button inert '):right}${createCat}</header>`
+ return `<header class="focusHeader"><div class="v2left">${left}</div>${useB?sliderB():fanButtonB()}${searchV2?right.replace('<button ','<button inert '):right}${createCat}</header>`
 
 }
 document.addEventListener('keydown',e=>{
@@ -2053,7 +2204,7 @@ function toggleSearchV2(){
  box.classList.toggle('open',searchV2);
  box.querySelector('[data-find]').setAttribute('aria-expanded',String(searchV2));
  box.querySelector('.v2editor').toggleAttribute('inert',!searchV2);
- box.closest('header').querySelectorAll('#v2logo,.v2add').forEach(el=>el.toggleAttribute('inert',searchV2));
+ box.closest('header').querySelectorAll('#v2logo,.sliderB,.v2add').forEach(el=>el.toggleAttribute('inert',searchV2));
  if(searchV2){side.hidden=edge68==='off';$('queryV2').focus({preventScroll:true})}
  else{const q=$('queryV2');q.blur();if(q.value){q.value='';q.dispatchEvent(new Event('input',{bubbles:true}))}
  document.querySelector('.v2pill [data-find]')?.classList.remove('marked');
@@ -2079,7 +2230,13 @@ function closeFanV2(){
  clearTimeout(timerV2);gestureV2=null;
  fanV2.classList.remove('open');lockFanV2(false)
 }
-function pickV2(n){closeFanV2();searchV2=false;switchTraining(n)}
+function pickV2(n){
+ closeFanV2()
+ // Drop the previous icon before the overlay's background finishes fading.
+ fanV2.replaceChildren()
+ searchV2=false
+ switchTraining(n)
+}
 function tapModeV2(){if(modeV2())pickV2(0);else openFanV2()}
 function stopFanEvent(e){
  if(e.cancelable)e.preventDefault();
@@ -2305,6 +2462,7 @@ function planPrompt69(name,plan,fn){
  [uiText('Auch zum Plan','Add to plan'),()=>fn(true)],[uiText('Nur dieses Training','This workout only'),()=>fn(false),'secondary']])
 }
 function render(resetScroll=false){
+ if(focus.active)queueMicrotask(rememberWorkout70);
  keepFilterV2();
  if(/Android/i.test(navigator.userAgent)&&!history.state?.gym58&&(state.screen!=='home'||state.category))history.pushState({gym58:true},'');
  if(simpleMode()){
@@ -2475,6 +2633,7 @@ function saveLogPlan(){
 }
 function renderStatsFilter(){const sc=$('statsScroll');const left=sc?sc.scrollLeft:null;state.statsAutoScroll=false;render();const next=$('statsScroll');if(next&&left!==null)next.scrollLeft=left;}
 function action(a,el){
+ if(a==='designB'){useB=!useB;localStorage.setItem(modeDesignKey,useB?'V2':'V1');render();return}
  if(state.screen==='assign'&&['tab','menu'].includes(a)&&assignChangesV2.size)return leaveAssignV2(()=>action(a,el));
  if(a==='tab'||(menuOriginV2&&state.screen===menuOriginV2.screen&&!state.menuOpen&&a!=='menu'))menuOriginV2=null;
  if(['tab','menu','openCard','category','settings','newCard','assign','allSortEdit'].includes(a))searchV2=false;
@@ -2536,6 +2695,7 @@ case 'menu':{
 case 'edgeV2':edge68=el.dataset.edge;localStorage.setItem(edgeKey68,edge68==='off'?'off':String(edge68==='right'));render();break;
 case 'backupSwitch':{
  const enabled=reminder().enabled===false;
+ backupGeneration++;
  if(!updateReminder({enabled,pending:null}))state.notice=uiText('Einstellung konnte nicht gespeichert werden.','Unable to save this setting.');
  render();break}
 case 'muscleRoles':{
@@ -2647,7 +2807,7 @@ case 'saveLog':{
  const d=device(state.openLog);
  if(!d||simpleMode())break;
  if(!validLog()){state.notice='Bitte gültige Werte für Gewicht und Wiederholungen eingeben.';state.noticeDeviceId=d.id;render();break}
- const old={history:d.history,trainingValues:d.trainingValues,plannedNext:d.plannedNext,start08:d.start08};
+ const old={history:d.history,satzwerte:d.satzwerte,trainingValues:d.trainingValues,plannedNext:d.plannedNext,start08:d.start08};
  const day=today(),existing=d.history.find(x=>x.date===day);
  freezeSmart();
  const h={...(existing||{date:day,recordedAt:Date.now()}),unit:unitOf(d),weight:Number(state.logWeight),reps:Number(state.logReps),sets:setsOf(d),planned:existing?!!existing.planned:!!d.plannedNext};
@@ -2656,6 +2816,8 @@ case 'saveLog':{
  attachStart08(d,h,existing);
  const increased=!!progress(h,priorFor(d,h))[0];
  d.trainingValues=copyPair(h);
+ d.satzwerte=Array.from({length:Math.max(setsOf(d),d.satzwerte?.length||0)},()=>copyPair(h));
+ focusBuffers.delete(d.id);focus.drafts.delete(d.id);
  d.history=existing?d.history.map(x=>x===existing?h:x):[...d.history,h];
  if(increased&&(!existing||unitOf(existing)!==h.unit||Number(existing.weight)!==h.weight||Number(existing.reps)!==h.reps))d.plannedNext=false;
  state.openLog=null;state.notice=increased?uiText('Steigerung gespeichert.','Increase saved.'):'Training für heute aufgezeichnet.';state.noticeDeviceId=d.id;
@@ -2715,7 +2877,7 @@ function syncInputs(){syncLogPlan();if($('cardName')&&state.cardDraft)state.card
  if(add){const valid=studioCanSave();add.disabled=!valid;add.classList.toggle('selected',valid)}
 }}
 $('app').addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el)return;if($('rail48')?.dataset.swiping64==='true'&&el.closest('.page48,.fixedValues58,.controls48'))return;syncInputs();action(el.dataset.action,el)});
-function applySetSelection(el){const n=Number(el.value);if(!validSets(n)||n>9)return false;if(el.id==='defaultSets'){const old=db.defaultSets;db.defaultSets=n;if(!save()){db.defaultSets=old;return false}return true}if(el.dataset.setsDevice){const d=device(el.dataset.setsDevice);if(!d)return false;const old=d.sets;d.sets=n;if(!save()){d.sets=old;return false}return true}return false}
+function applySetSelection(el){const n=Number(el.value);if(!validSets(n)||n>9)return false;if(el.id==='defaultSets'){const old=db.defaultSets;db.defaultSets=n;if(!save()){db.defaultSets=old;return false}return true}if(el.dataset.setsDevice){const d=device(el.dataset.setsDevice);if(!d)return false;const old=d.sets,changed=setsOf(d)!==n;d.sets=n;if(!save(changed)){d.sets=old;return false}return true}return false}
 $('app').addEventListener('change',e=>{commitSimpleField(e.target);if(e.target.id==='switch48'){switchTraining(+e.target.value);return}if(e.target.id!=='defaultSets'&&!e.target.dataset.setsDevice)return;updateSetsField(e.target);refreshRecord48()});
 $('app').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.zoomable')){e.preventDefault();e.target.click()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zoomPhoto){state.zoomPhoto=null;updatePhotoOverlay()}});
@@ -2725,8 +2887,22 @@ $('app').addEventListener('input',e=>{if(e.target.id==='vaultSearch'){vault.quer
  return
 }if(e.target.dataset.rowmode){handleRowInput(e.target);refreshRecord48();return}if(e.target.dataset.focusValue){const id=Number(e.target.dataset.focusId);const d=device(id);storeFocusInput(d,e.target.dataset.focusValue,e.target.value);refreshRecord48();const symbol=e.target.closest('.focusEntry')?.querySelector('.focusRecord');if(symbol)symbol.innerHTML=focusRecorded(d.history.find(h=>h.date===today()),focusValues(d),d)?'✓':'<i></i>';return}if(e.target.id==='focusSearch'||e.target.id==='exerciseSearch'){state.searchText=e.target.value;refreshSearch(e.target);return}if(e.target.matches('input,textarea,select'))syncInputs()});
 $('photoFile').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){state.notice='Bitte eine Bilddatei auswählen.';render();return}try{const data=await downsize58(f);if(state.photoTarget==='card')state.cardDraft.photo=data;else state.deviceDraft.photo=data;render()}catch{state.notice='Das Foto konnte nicht verarbeitet werden.';render()}});
-const validData=x=>x&&x.version===1&&Array.isArray(x.cards)&&Array.isArray(x.devices)&&Array.isArray(x.muscles)&&Array.isArray(x.plans)&&Array.isArray(x.studios)&&x.orders&&typeof x.orders==='object';
-$('importFile').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{const raw=JSON.parse(await f.text()),incoming=raw.data||raw;if(!validData(incoming))throw Error('Ungültiges Backup');if(!confirm(translateNotice('Das Backup ersetzt alle derzeit gespeicherten GymCards-Daten. Fortfahren?')))return;const old=db;db=incoming;state.primaryOnly=false;state.filters=[];state.loadDetail=null;initCategoryDefaults(db);initSetDefaults(db);if(!save()){db=old;render();return}finishReminder();state.allSortDraft=null;state.allSortOpen=false;state.category=null;state.tab='all';previousList=null;focusBuffers.clear();focus.drafts.clear();listGyms=[];show('home')}catch{state.notice='Backup konnte nicht gelesen werden.';render()}});
+$('importFile').addEventListener('change',async e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ let incoming;
+ try{
+  const raw=JSON.parse(await f.text());
+  incoming=validate70(raw.data??raw);
+  incoming.muscleRoles??=true;
+  initCategoryDefaults(incoming);initSetDefaults(incoming);captureSessions(incoming);reserveIds(incoming)
+ }catch{state.notice=uiText('Backup konnte nicht gelesen werden.','Unable to read backup.');render();return}
+ if(!confirm(translateNotice('Das Backup ersetzt alle derzeit gespeicherten GymCards-Daten. Fortfahren?')))return;
+ const busy=document.createElement('dialog');busy.className='backupPrompt';busy.textContent=uiText('Bitte warten …','Please wait …');busy.oncancel=e=>e.preventDefault();document.body.append(busy);busy.showModal();
+ try{await transaction58(true,incoming)}catch(err){storageError58(err);return}finally{busy.close();busy.remove()}
+ db=incoming;focus.active=false;resetTrainingSwaps();clearWorkout70();focus.expanded.clear();extras69=[];added69.clear();
+ state.primaryOnly=false;state.filters=[];state.loadDetail=null;finishReminder();state.allSortDraft=null;state.allSortOpen=false;state.category=null;state.tab='all';previousList=null;focusBuffers.clear();focus.drafts.clear();listGyms=[];
+ channel58?.postMessage('resetAll68');show('home');alert(uiText('Backup erfolgreich geladen.','Backup restored successfully.'))
+});
 // iPhone-style edge swipe to go back in subviews only. Never intercept charts or controls.
 let edgeSwipe=null;
 document.addEventListener('touchstart',e=>{
@@ -2755,8 +2931,9 @@ function scheduleDayCheck(){
 }
 function checkLocalDay(){
  scheduleDayCheck();
- if(document.hidden||displayDay===today())return;
+ if(document.hidden||(displayDay===today()&&(!focus.active||workoutDay70===today())))return;
  displayDay=today();
+ if(focus.active&&workoutDay70!==today()&&state.screen==='focus'){switchTraining(0);return}
  resetTrainingSwaps();
  if(state.screen==='focus'&&deck48.cards){deck48.order=[];deck48.complete=false;refreshRecord48();document.querySelectorAll('.bar48 .finished').forEach(x=>x.classList.remove('finished'))}
  if(state.screen==='focus'||state.screen==='card'){
@@ -2861,7 +3038,7 @@ function startGuide69(step,lang,light){
  const act=(k,id)=>action(k,{dataset:{id}});
  if(step===11){const c=latest||liveCards().find(c=>c.id===1)||recent;if(c)act('openCard',c.id)}
  if(step===12&&focusItems().length)switchTraining(1);
- if(step===13){if(!simpleMode()&&smart().on){act('tab','plans');act('smartConfig')}else act('settings')}
+ if(step===13){if(!simpleMode()&&smart().on){act('tab','plans')}else act('settings')}
  if(step===14){if(simpleMode())act('settings');else{act('tab','log');act('openStats');statsView.load=true;render()}}
  if(step===15)act('settings');
  if(step===16)act('menu');
@@ -2881,7 +3058,61 @@ function startGuide69(step,lang,light){
  }
  window.scrollTo(0,0)
 }
+const workoutKey70='gymcards-workout-v70';
+let workoutTimer70,workoutDay70=null;
+function clearWorkout70(){
+ clearTimeout(workoutTimer70);workoutDay70=null;
+ try{localStorage.removeItem(workoutKey70)}catch{}
+}
+function rememberWorkout70(){
+ if(!focus.active||state.screen!=='focus'||workoutDay70!==today())return;
+ try{
+  const page=document.querySelector('.page48:not([inert])'),z=deck48;
+  const offset=page?{id:+page.dataset.id,list:page.querySelector('.variants61')?.scrollTop||0,
+   editor:document.querySelector('.fixedValues58 .edit48')?.scrollTop||0,
+   sets:document.querySelector('.fixedValues58 .deckSetRows48')?.scrollTop||0,chosen:z.chosen}:null;
+  const {tab,category,filters,primaryOnly,searchText}=state;
+  localStorage.setItem(workoutKey70,JSON.stringify({
+   day:workoutDay70,tab,category,filters,primaryOnly,searchText,listGyms,
+   normalY:focus.normalY,y:window.scrollY,expanded:[...focus.expanded],active69,hideDone:focus.hideDone,
+   swaps:[...trainingSwaps],extras69,added:[...added69],mode:modeV2(),
+   current:z.current,chosen:z.chosen,review:z.review,complete:z.complete,peek:z.peek,order:z.order,offset
+  }))
+ }catch{}
+}
+function restoreWorkout70(){
+ try{
+  const w=JSON.parse(localStorage.getItem(workoutKey70));
+  if(!w)return;
+  const {tab,category,searchText,mode}=w;
+  if(w.day!==today()||![-1,1].includes(mode)||typeof searchText!=='string'||
+    !(tab==='all'||(['muscles','plans'].includes(tab)&&(db[tab].includes(category)||
+     (tab==='plans'&&category===SMART&&smart().on&&!simpleMode())))))return clearWorkout70();
+  const ids=new Set(liveCards().map(c=>c.id)),valid=id=>ids.has(id);
+  const expanded=new Set(w.expanded.filter(valid)),order=w.order.filter(valid);
+  const swaps=w.swaps.filter(([a,b])=>valid(a)&&valid(b));
+  const extras=w.extras69.filter(e=>valid(e.id)),added=new Set(w.added.filter(id=>device(id)));
+  const tags=new Set(['muscles','plans'].flatMap(k=>db[k].map(n=>filterTag(k,n))));
+  const filters=w.filters.filter(x=>tags.has(x)),gyms=w.listGyms.filter(x=>smartStudios().includes(x));
+  Object.assign(state,{tab,category,filters,primaryOnly:!!(db.muscleRoles&&w.primaryOnly),searchText});
+  listGyms=gyms;extras69=extras;added69=added;active69=valid(w.active69)?w.active69:null;
+  for(const [a,b] of swaps)trainingSwaps.set(a,b);
+  Object.assign(focus,{returnState:{...state},normalY:Number(w.normalY)||0,expanded,active:true,hideDone:!!w.hideDone});
+  state.screen='focus';workoutDay70=w.day;
+  Object.assign(deck48,{cards:mode===1,order,current:valid(w.current)?w.current:null,
+   chosen:device(w.chosen)?.card===w.current?w.chosen:null,peek:w.peek,offset:w.offset,review:!!w.review,complete:!!w.complete});
+  history.scrollRestoration='manual';
+  requestAnimationFrame(()=>{if(focus.active&&!deck48.cards)window.scrollTo(0,Number(w.y)||0)})
+ }catch{clearWorkout70()}
+}
+window.addEventListener('scroll',()=>{
+ if(!focus.active)return;
+ clearTimeout(workoutTimer70);workoutTimer70=setTimeout(rememberWorkout70,140)
+},{passive:true,capture:true});
+window.addEventListener('pagehide',rememberWorkout70);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberWorkout70()});
 restoreFilterV2();
+if(firstInstall69)clearWorkout70();else restoreWorkout70();
 render();
 if(typeof firstInstall69!=='undefined'&&firstInstall69)welcome69();
 else checkBackupReminder();
@@ -3118,8 +3349,8 @@ function resetAll68(){
   const empty={version:1,muscles:[],plans:[],studios:[],cards:[],devices:[],orders:{},pastVariants:[],categoryDefaults:{muscles:[],plans:[]},presetVersion03:1};
   const busy=document.createElement('dialog');busy.className='backupPrompt';busy.textContent=t('Bitte warten …','Please wait …');busy.oncancel=e=>e.preventDefault();document.body.append(busy);busy.showModal();
   try{
-   await transaction58(true,empty);db=empty;
-   for(const k of [THEME_KEY,KEY,reminderKey,edgeKey68,'guide-edge-y','gymcards-v2-height','gymcards-weight-step','gymcards-language','gymcards-focus-hide-done'])localStorage.removeItem(k);
+   await transaction58(true,empty,true);db=empty;
+   for(const k of [workoutKey70,modeDesignKey,THEME_KEY,KEY,reminderKey,edgeKey68,'guide-edge-y','gymcards-v2-height','gymcards-weight-step','gymcards-language','gymcards-focus-hide-done'])localStorage.removeItem(k);
    sessionStorage.removeItem(filterKeyV2);
    channel58?.postMessage('resetAll68');location.reload()
   }catch(e){busy.close();busy.remove();storageError58(e)}
